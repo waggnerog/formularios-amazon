@@ -37,6 +37,7 @@ function planningNotes(selectedDays) {
 
 let state;
 let submissions = [];
+let history = [];
 let roster = [];
 let pendingPeriod = "all";
 let pendingReport = null;
@@ -275,7 +276,7 @@ function openReview() {
 }
 
 function renderAdmin() {
-  const visible = submissions.filter((item) => {
+  const visible = (adminTab === "history" ? history : submissions).filter((item) => {
     const q = filter.toLocaleLowerCase("pt-BR").trim();
     return !q || [item.promoter, ...item.stores.flatMap((s) => [s.sector, s.uf, s.city, s.name])].some((x) => String(x ?? "").toLocaleLowerCase("pt-BR").includes(q));
   });
@@ -287,11 +288,14 @@ function renderAdmin() {
     ? pendingReport
       ? pendingReport.total ? "Todos os promotores com acesso responderam nesse período." : "Nenhum promotor com acesso ao formulário."
       : "Carregando pendências…"
-    : adminTab === "submissions" ? "Nenhuma sugestão recebida." : "Nenhum cadastro vinculado.";
-  const items = adminTab === "submissions" ? visible.map((item) => `<article class="store">
+    : adminTab === "submissions" ? "Nenhuma sugestão recebida." : adminTab === "history" ? "Nenhuma sugestão no histórico." : "Nenhum cadastro vinculado.";
+  const items = (adminTab === "submissions" || adminTab === "history") ? visible.map((item) => `<article class="store">
     <div><h2>${esc(item.promoter)}</h2><p class="muted">${date(item.submitted_at)} · ${item.stores.length} loja(s) · ${esc([...new Set(item.stores.map((s) => s.sector))].join(", "))}</p>
-    ${item.read_at ? "" : '<span class="tag pending">Nova sugestão</span>'}</div>
+    ${adminTab === "history"
+      ? (item.deleted_at ? '<span class="tag deleted">Excluída</span>' : item.archived_at ? '<span class="tag archived">Arquivada</span>' : '<span class="tag good">Ativa</span>')
+      : item.read_at ? "" : '<span class="tag pending">Nova sugestão</span>'}</div>
     <div class="actions"><button type="button" data-detail="${item.id}">Ver sugestão</button>
+    ${adminTab === "submissions" ? `<button type="button" class="danger-action" data-delete="${item.id}" aria-label="Excluir sugestão de ${esc(item.promoter)}">Excluir sugestão</button>` : ""}
     ${hasSuggestedDays(item) && isTestSuggestion(item) ? `<button type="button" data-involves-test="${item.id}">Testar exportação XLSX</button>` : ""}
     </div></article>`) : people.map((person) => `<article class="store">
     <div><h2>${esc(person.name)}</h2><p class="muted">${esc(person.sectors)} · ${person.stores} loja(s)</p>${pending ? '<span class="tag pending">Aguardando envio</span>' : `<span class="tag">${esc(person.access)}</span>`}</div>
@@ -302,6 +306,7 @@ function renderAdmin() {
     <div class="actions"><button type="button" id="submissions" aria-pressed="${adminTab === "submissions"}" class="${adminTab === "submissions" ? "primary" : ""}">Recebidas</button>
     <button type="button" id="pending" aria-pressed="${pending}" class="${pending ? "primary" : ""}">Quem ainda não respondeu</button>
     <button type="button" id="people" aria-pressed="${adminTab === "people"}" class="${adminTab === "people" ? "primary" : ""}">Acesso dos promotores</button>
+    <button type="button" id="history" aria-pressed="${adminTab === "history"}" class="${adminTab === "history" ? "primary" : ""}">Histórico</button>
     <button type="button" id="reload-admin">Atualizar</button>
     ${adminTab === "submissions" ? '<button type="button" id="export-involves" class="primary">Exportar para o Involves (XLSX)</button><button type="button" id="export" class="quiet">Relatório de disponibilidade (CSV)</button>' : ""}</div>
     ${pending ? `<div class="panel flow">
@@ -312,11 +317,11 @@ function renderAdmin() {
         <span class="tag good">Responderam: ${pendingReport.responded}</span><span class="tag">Total com acesso: ${pendingReport.total}</span></div>` : ""}
       <p class="muted">A lista mostra os promotores com lojas vinculadas e acesso ao formulário. A resposta conta depois que o promotor confirma o envio.</p>
     </div>` : ""}
-    <label class="field">Buscar <input id="filter" type="search" value="${esc(filter)}" placeholder="${adminTab === "submissions" ? "Promotor, posição, cidade, UF ou loja" : "Promotor ou posição"}"></label>
+    <label class="field">Buscar <input id="filter" type="search" value="${esc(filter)}" placeholder="${adminTab === "submissions" || adminTab === "history" ? "Promotor, posição, cidade, UF ou loja" : "Promotor ou posição"}"></label>
     <div id="admin-list" class="stores">${items.join("") || `<p class="panel muted">${empty}</p>`}</div>
-    ${adminTab === "submissions" && hasNext ? '<button id="more" type="button">Carregar mais</button>' : ""}
+    ${(adminTab === "submissions" || adminTab === "history") && hasNext ? '<button id="more" type="button">Carregar mais</button>' : ""}
   </section>`;
-  for (const tab of ["submissions","pending","people"]) {
+  for (const tab of ["submissions","pending","people","history"]) {
     $("#" + tab).onclick = (event) => run(event.currentTarget, async () => {
       adminTab = tab;
       filter = "";
@@ -339,7 +344,8 @@ function renderAdmin() {
 
   };
   view.querySelectorAll("[data-detail]").forEach((button) => { button.onclick = () => openDetail(button.dataset.detail, button); });
-  if ($("#more")) $("#more").onclick = (event) => run(event.currentTarget, () => loadSubmissions(submissions.at(-1).id));
+  view.querySelectorAll("[data-delete]").forEach((button) => { button.onclick = () => deleteSuggestion(button.dataset.delete, button); });
+  if ($("#more")) $("#more").onclick = (event) => run(event.currentTarget, () => adminTab === "history" ? loadHistory(history.at(-1).id) : loadSubmissions(submissions.at(-1).id));
   if ($("#export")) $("#export").onclick = (event) => run(event.currentTarget, exportCsv);
   view.querySelectorAll("[data-involves-test]").forEach((button) => {
     button.onclick = () => showInvolvesExport(true);
@@ -355,8 +361,27 @@ async function loadSubmissions(before) {
   renderAdmin();
 }
 
+async function loadHistory(before) {
+  const page = (await request("admin_history", before ? { before } : {})).submissions;
+  history = before ? history.concat(page) : page;
+  hasNext = page.length === 50;
+  renderAdmin();
+}
+
+async function deleteSuggestion(id, button) {
+  const item = submissions.find((entry) => String(entry.id) === id);
+  if (!item) return;
+  if (!window.confirm(`Excluir a sugestão de ${item.promoter}, enviada em ${date(item.submitted_at)}?\n\nEla deixará a lista de respostas ativas, mas ficará preservada no Histórico. O roteiro já enviado ao Involves não será alterado.`)) return;
+  await run(button, async () => {
+    await request("admin_delete", { id });
+    await loadSubmissions();
+    notice(`Sugestão de ${item.promoter} excluída da lista ativa e preservada no Histórico.`);
+  });
+}
+
 async function refreshAdmin() {
   if (adminTab === "submissions") await loadSubmissions();
+  else if (adminTab === "history") await loadHistory();
   else if (adminTab === "pending") {
     const period = pendingPeriod;
     const report = await request("admin_pending", { period });
@@ -371,10 +396,13 @@ async function refreshAdmin() {
 }
 
 function openDetail(id, button) {
-  const item = submissions.find((s) => String(s.id) === id);
-  showDrawer(item.promoter, `<p class="schedule-context">Enviado em <strong>${date(item.submitted_at)}</strong> · Dias escolhidos pelo promotor.</p>
+  const item = (adminTab === "history" ? history : submissions).find((s) => String(s.id) === id);
+  if (!item) return;
+  const status = item.deleted_at ? ` · Excluída em <strong>${date(item.deleted_at)}</strong>`
+    : item.archived_at ? ` · Arquivada em <strong>${date(item.archived_at)}</strong>` : "";
+  showDrawer(item.promoter, `<p class="schedule-context">Enviado em <strong>${date(item.submitted_at)}</strong>${status} · Dias escolhidos pelo promotor.</p>
     ${weeklySummary(item.stores)}`, true);
-  if (!item.read_at) run(button, async () => {
+  if (adminTab === "submissions" && !item.read_at) run(button, async () => {
     await request("admin_read", { id });
     item.read_at = new Date().toISOString();
     button.closest("article").querySelector(".tag")?.remove();
