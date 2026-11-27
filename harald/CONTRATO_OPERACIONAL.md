@@ -57,3 +57,9 @@ Atualizado em 11/11/2026. Documento de referência consolidado a partir das deci
 5. RS permanece 12/34 setores e 17/72 lojas para o snapshot acima.
 6. Nenhuma informação privada entra na tabela de Console ou no repositório.
 7. Falha de importação impede publicação parcial ou mutação silenciosa.
+
+## Correções pontuais de acesso — 27/11/2026
+
+A coordenação pode usar **Sugestões de roteiro → Acesso dos promotores → Corrigir ou desbloquear acesso** para consultar a base publicada, conferir o CPF, vincular lojas já carregadas e desbloquear tentativas. O servidor exige um membro administrador, valida os dígitos do CPF e a revisão de cada linha e impede substituir outro promotor. O histórico anterior e as sugestões são preservados. Sessões afetadas são encerradas após uma correção. O CPF fica na tabela privada; registros de auditoria compartilhados não contêm o documento.
+
+A mesma informação deve ser mantida na planilha oficial para a próxima publicação. A ferramenta não cria lojas, não sincroniza automaticamente o arquivo e não altera o Involves. Essa exceção de manutenção de acesso foi autorizada pelo proprietário do projeto em 27/11/2026; as demais alterações cadastrais continuam na fonte oficial.

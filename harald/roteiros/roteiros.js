@@ -58,7 +58,7 @@ function notice(message = "", error = false) {
   element.toggleAttribute("data-error", error);
 }
 
-async function request(action, data = {}) {
+async function request(action, data = {}, rpc = "harald_route_suggestions") {
   const body = modeAdmin ? data : { ...data, token: sessionStorage.getItem(fieldSession) };
   let headers = { apikey: publicKey, "Content-Type": "application/json" };
   if (modeAdmin) {
@@ -80,7 +80,7 @@ async function request(action, data = {}) {
   }
   let res;
   try {
-    res = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ action, data: body }) });
+    res = await fetch(endpoint.replace(/[^/]+$/, rpc), { method: "POST", headers, body: JSON.stringify({ action, data: body }) });
   } catch {
     throw Error("Falha de conexão. Tente novamente.");
   }
@@ -308,6 +308,7 @@ function renderAdmin() {
     <button type="button" id="people" aria-pressed="${adminTab === "people"}" class="${adminTab === "people" ? "primary" : ""}">Acesso dos promotores</button>
     <button type="button" id="history" aria-pressed="${adminTab === "history"}" class="${adminTab === "history" ? "primary" : ""}">Histórico</button>
     <button type="button" id="reload-admin">Atualizar</button>
+    ${adminTab === "people" ? '<button type="button" id="manage-access" class="primary">Corrigir ou desbloquear acesso</button>' : ""}
     ${adminTab === "submissions" ? '<button type="button" id="export-involves" class="primary">Exportar para o Involves (XLSX)</button><button type="button" id="export" class="quiet">Relatório de disponibilidade (CSV)</button>' : ""}</div>
     ${pending ? `<div class="panel flow">
       <label class="field">Data do envio (horário de Brasília)
@@ -329,6 +330,7 @@ function renderAdmin() {
     });
   }
   $("#reload-admin").onclick = (event) => run(event.currentTarget, refreshAdmin);
+  if ($("#manage-access")) $("#manage-access").onclick = openAccessManager;
   const period = $("#pending-period");
   if (period) period.onchange = () => run(period, async () => {
     pendingPeriod = period.value;
