@@ -13,14 +13,20 @@ const routeDays = days.slice(0, 5);
 const friday = routeDays.length;
 const routeException = "Se alguma loja precisar de atendimento no fim de semana, fale com o Luis para combinar.";
 const visitLimit = (store) => {
-  const limit = Number(store.visits);
-  return Number.isInteger(limit) && limit >= 1 && limit <= routeDays.length ? limit : 0;
+  const limit = store.visits;
+  return Number.isInteger(limit) && limit >= 0 && limit <= routeDays.length ? limit : null;
+};
+const validSelection = (store, chosen) => Array.isArray(chosen) && visitLimit(store) !== null && chosen.length === visitLimit(store) && new Set(chosen).size === chosen.length && chosen.every(day => Number.isInteger(day) && day >= 1 && day <= 5);
+const storeComplete = (store) => validSelection(store, state.draft[store.id]);
+const selectionError = (store, chosen) => {
+ const expected=visitLimit(store), count=Array.isArray(chosen)?chosen.length:0;
+ return store.name+' · '+store.sector+': '+(count<expected?'falta(m) '+(expected-count):'há '+(count-expected)+' a mais')+'. Selecione exatamente '+expected+' visita(s).';
 };
 const visitCount = (count) => count === 1 ? "1 visita" : count + " visitas";
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const own = (record, key) => Object.hasOwn(record, key);
-const labels = (numbers) => numbers.length ? numbers.map((n) => days[n - 1]).join(", ") : "Sem disponibilidade";
+const labels = (numbers) => numbers.length ? numbers.map((n) => days[n - 1]).join(", ") : "0 visitas previstas na base";
 const date = (value) => dateFormat.format(new Date(value));
 
 function planningNotes(selectedDays) {
@@ -159,21 +165,21 @@ function renderField() {
     return;
   }
 
-  const done = state.stores.filter((store) => own(state.draft, store.id)).length;
+  const done = state.stores.filter(storeComplete).length;
   const firstName = state.name?.trim().split(/\s+/)[0];
   const complete = done === state.stores.length;
   view.innerHTML = `<section class="flow">
     <div class="heading"><h1 id="field-title" tabindex="-1">Minhas lojas</h1>
-      <p>${firstName ? "Olá, " + esc(firstName) + "! " : ""}Você pode sugerir visitas de <strong>segunda a sexta</strong>. Sempre que possível, concentre o atendimento de segunda a quinta e deixe a sexta como margem para imprevistos.</p>
+      <p>${firstName ? "Olá, " + esc(firstName) + "! " : ""}Escolha <strong>exatamente a quantidade indicada em cada loja</strong>, de segunda a sexta. Sempre que possível, concentre o atendimento de segunda a quinta e deixe a sexta como margem para imprevistos.</p>
       <p class="muted">${routeException}</p></div>
     <div class="panel flow"><div class="row"><strong>${done} de ${state.stores.length} lojas respondidas</strong>
       <button type="button" id="reload-stores" class="quiet">Atualizar lojas</button></div>
       <progress class="progress" aria-label="Lojas respondidas" value="${done}" max="${state.stores.length}"></progress></div>
     <div class="stores">${state.stores.map((store, index) => `<article class="store">
-      <div><h2>${esc(store.name)}</h2><p class="muted">${esc(store.city)}/${esc(store.uf)} · ${esc(store.sector)}${store.visits ? " · " + esc(store.visits) + " visita(s) por semana" : ""}</p>
-      ${own(state.draft, store.id) ? `<span class="tag ${state.draft[store.id].length < visitLimit(store) ? "pending" : "good"}">${esc(labels(state.draft[store.id]))}</span>` : '<span class="tag pending">Falta responder</span>'}</div>
+      <div><h2>${esc(store.name)}</h2><p class="muted">${esc(store.city)}/${esc(store.uf)} · ${esc(store.sector)}${" · " + esc(store.visits) + " visita(s) por semana"}</p>
+      ${storeComplete(store) ? `<span class="tag ${state.draft[store.id].length < visitLimit(store) ? "pending" : "good"}">${esc(labels(state.draft[store.id]))}</span>` : '<span class="tag pending">Falta responder</span>'}</div>
       <button type="button" data-store="${index}" aria-label="${own(state.draft, store.id) ? "Editar dias de" : "Escolher dias de"} ${esc(store.name)}">${own(state.draft, store.id) ? "Editar dias" : "Escolher dias"}</button></article>`).join("")}</div>
-    <div class="row"><p class="muted">${complete ? "Tudo preenchido. Confira os dias antes de enviar." : "Salve cada loja. Quando responder todas, você poderá revisar e enviar."}</p><button type="button" class="primary" id="review" ${complete ? "" : "disabled"}>Revisar e enviar</button></div>
+    <div class="row"><p class="muted">${complete ? "Tudo preenchido. Confira os dias antes de enviar." : "Escolha a quantidade exata em cada loja. Depois, revise e envie."}</p><button type="button" class="primary" id="review" ${complete ? "" : "disabled"}>Revisar e enviar</button></div>
   </section>`;
   view.querySelectorAll("[data-store]").forEach((button) => { button.onclick = () => openStore(Number(button.dataset.store)); });
   $("#reload-stores").onclick = (event) => run(event.currentTarget, refreshField);
@@ -193,7 +199,7 @@ function openStore(index) {
   const store = state.stores[index];
   const saved = state.draft[store.id];
   const limit = visitLimit(store);
-  if (!limit) {
+  if (limit === null) {
     showDrawer(store.name, '<p>A frequência semanal desta loja precisa ser conferida. Fale com o Luis para ajustar seu roteiro.</p>');
     return;
   }
@@ -201,9 +207,9 @@ function openStore(index) {
     <p class="muted">${esc(store.address || (store.city + "/" + store.uf))} · ${esc(store.sector)}</p>
     ${store.week1 || store.week2 ? `<details><summary>Ver roteiro atual</summary><p class="muted">Semana 1 · ${esc(store.week1 || "—")}<br>Semana 2 · ${esc(store.week2 || "—")}</p></details>` : ""}
     <form id="store-form" class="flow"><fieldset><legend>Em quais dias você pode atender esta loja?</legend>
-      <p class="muted day-hint">Esta loja tem <strong>${visitCount(limit)} por semana</strong>. Escolha até ${limit} ${limit === 1 ? "dia" : "dias"} de segunda a sexta. Para trocar um dia, desmarque a escolha anterior.</p><div class="choices">
+      <p class="muted day-hint">Esta loja tem <strong>${visitCount(limit)} por semana</strong>. ${limit===0?"A base não prevê atendimento. Confirme para continuar sem criar visitas.":""} Escolha exatamente ${limit} ${limit === 1 ? "dia" : "dias"} de segunda a sexta. Para trocar um dia, desmarque a escolha anterior.</p><div class="choices">
       ${routeDays.map((day, i) => `<label class="choice"><input type="checkbox" name="day" value="${i + 1}" ${saved?.includes(i + 1) ? "checked" : ""}> ${day}</label>`).join("")}
-      <label class="choice"><input type="checkbox" name="none" ${saved?.length === 0 ? "checked" : ""}> Nenhum dia disponível</label>
+
     </div><p id="visit-count" class="visit-count" role="status"></p>
       <div id="planning-notes" class="planning-notes" aria-live="polite" aria-atomic="true"></div>
       <p id="availability-note" class="muted">Se sua disponibilidade for menor que a frequência da loja, fale com o Luis para combinar o atendimento.</p>
@@ -215,14 +221,15 @@ function openStore(index) {
     const selected = selectedDays.length;
     dayInputs.forEach((input) => { input.disabled = selected >= limit && !input.checked; });
     $("#visit-count").textContent = selected + " de " + limit + (limit === 1 ? " dia selecionado." : " dias selecionados.") +
-      (selected === limit ? " Limite atingido." : "");
+      (selected === limit ? " ✓ Quantidade correta. Pode salvar." : " Falta(m) "+(limit-selected)+". Complete antes de salvar.");
     $("#availability-note").hidden = selected === limit;
+    $("#visit-count").classList.toggle("is-complete",selected===limit);
+    form.querySelectorAll("button[type=submit]").forEach(button=>{button.setAttribute("aria-disabled",String(selected!==limit));});
     $("#planning-notes").innerHTML = planningNotes(selectedDays).map((note) => `<p>${esc(note)}</p>`).join("");
   };
   form.onchange = (event) => {
     if (event.target.checked) {
-      if (event.target.name === "none") dayInputs.forEach((input) => { input.checked = false; });
-      else form.elements.none.checked = false;
+      if(dayInputs.filter(input=>input.checked).length>limit){event.target.checked=false;$("#drawer-error").textContent="Esta loja permite exatamente "+limit+" visita(s). Desmarque outro dia para trocar.";}
     }
     updateChoices();
   };
@@ -232,16 +239,16 @@ function openStore(index) {
     run(event.submitter, async () => {
       const formData = new FormData(form);
       const chosen = formData.getAll("day").map(Number);
-      if (!chosen.length && !formData.has("none")) throw Error("Escolha os dias ou marque Nenhum dia disponível.");
+      if (!validSelection(store,chosen)) throw Error(selectionError(store,chosen));
       state = await request("save", { store: store.id, days: chosen, signature: state.signature });
       renderField();
-      const next = state.stores.findIndex((item) => !own(state.draft, item.id));
+      const next = state.stores.findIndex((item) => !storeComplete(item));
       if (event.submitter.value === "next" && next >= 0) openStore(next);
       else if (event.submitter.value === "next") openReview();
       else {
         drawer.close();
         view.querySelector(`[data-store="${index}"]`)?.focus();
-        notice("Disponibilidade salva.");
+        notice("Dias salvos com a quantidade correta.");
       }
     }, $("#drawer-error"));
   };
@@ -257,9 +264,10 @@ function storeSummary(stores, showPlanningNotes = false) {
 }
 
 function openReview() {
-  const hasLimitedAvailability = state.stores.some((store) => (state.draft[store.id]?.length ?? 0) < visitLimit(store));
+  const invalid=state.stores.filter(store=>!storeComplete(store));
+  if(invalid.length){showDrawer("Falta ajustar as visitas",'<p>Nenhuma sugestão foi enviada. Corrija as lojas abaixo:</p><ul>'+invalid.map(store=>'<li>'+esc(selectionError(store,state.draft[store.id]))+'</li>').join('')+'</ul><button type="button" id="fix-first">Corrigir primeira loja</button>');$("#fix-first").onclick=()=>openStore(state.stores.indexOf(invalid[0]));return;}
   showDrawer("Revise seus dias", `<p>Confira os dias escolhidos para cada loja. Ao confirmar, sua sugestão será enviada à coordenação.</p>
-    ${hasLimitedAvailability ? '<p class="tag pending">Algumas lojas ficaram com menos dias do que o previsto. Fale com o Luis para combinar como completar o atendimento.</p>' : ""}
+    <p class="tag good">Todas as lojas estão com a frequência exata.</p>
     ${storeSummary(state.stores.map((store) => ({ ...store, days: state.draft[store.id] })), true)}
     <div class="actions"><button class="primary" type="button" id="confirm">Confirmar e enviar</button>
     <button type="button" id="back-to-stores">Voltar às lojas</button></div>`);

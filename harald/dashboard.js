@@ -23,7 +23,7 @@ const UF_NAMES={
 };
 const STATUS={
  active:{label:"ATIVO",cls:"active"},
- open:{label:"VAGA OPEN",cls:"open"}
+ open:{label:"Sem promotor",cls:"open"}
 };
 const st={geo:null,geoError:false,gettingGeo:false,week:"AVG",region:null,uf:null,coverageFilter:"all",detailTab:"sectors",data:null,ctx:null};
 const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -159,18 +159,18 @@ function horistaVisuals(){
      <div class="hdMiniKpis">
        <div><span>Total de vagas</span><strong>${nfmt(total)}</strong><small>Setores Horistas</small></div>
        <div><span>ATIVO</span><strong>${nfmt(filled)}</strong><small>Setores com promotor</small></div>
-       <div><span>VAGA OPEN</span><strong>${nfmt(unfilled)}</strong><small>Setores sem promotor</small></div>
+       <div><span>Sem promotor</span><strong>${nfmt(unfilled)}</strong><small>Setores sem promotor</small></div>
        <div><span>Promotores únicos</span><strong>${nfmt(h.links)}</strong><small>Pessoas na fonte</small></div>
      </div>
      <div class="hdStatusFlow" aria-label="Status das vagas por vínculo">
-       ${[["ATIVO",active,"active"],["VAGA OPEN",open,"open"]].map(([label,value,cls])=>`<div class="hdFlowRow"><span>${label}</span><div class="hdFlowTrack"><i class="${cls}" style="width:${pct(value).toFixed(2)}%"></i></div><b>${nfmt(value)}</b></div>`).join("")}
+       ${[["ATIVO",active,"active"],["Sem promotor",open,"open"]].map(([label,value,cls])=>`<div class="hdFlowRow"><span>${label}</span><div class="hdFlowTrack"><i class="${cls}" style="width:${pct(value).toFixed(2)}%"></i></div><b>${nfmt(value)}</b></div>`).join("")}
      </div>
    </div>
  </div>
  <div class="hdRegionBars"><div class="hdRegionBarsHead"><div><b>Distribuição por região</b><span>Barra = vagas por região · verde = setores com promotor</span></div><small>${nfmt(total)} vagas no Brasil</small></div>
  ${regions.map(r=>`<div class="hdRegionBarRow"><span class="hdRegionName">${esc(r.name)}</span><div class="hdRegionTrack" title="${nfmt(r.filled)} preenchidas de ${nfmt(r.total)}"><i class="capacity" style="width:${Math.max(1,r.total/maxRegion*100)}%"><em class="filled" style="width:${r.total?r.filled/r.total*100:0}%"></em></i></div><span class="hdRegionValue"><b>${nfmt(r.total)}</b><small>${nfmt(r.filled)} preenchidas</small></span></div>`).join("")}
  </div>
- <div class="hdHoristaNote"><b>Regra de exibição:</b> ATIVO quando o setor tem promotor vinculado; VAGA OPEN quando não tem. O histórico de status da planilha permanece preservado na fonte.</div>
+ <div class="hdHoristaNote"><b>Regra de exibição:</b> ATIVO quando o setor tem promotor vinculado; Sem promotor quando não tem. O histórico de status da planilha permanece preservado na fonte.</div>
  </section>`;
 }
 function statusCard(){
@@ -178,7 +178,7 @@ function statusCard(){
  return `<section class="hdCard"><div class="hdCardHead"><div><span class="hdEyebrow">STATUS DA OPERAÇÃO</span><h2>Ocupação das vagas</h2><p>Calculada pelo vínculo PROMOTOR ↔ SETOR na fonte oficial.</p></div></div>
  <div class="hdStatusTiles hdSimpleStatusTiles">
  <div class="hdStatusTile"><span class="hdStatusDot active"></span><span>ATIVO · com promotor</span><strong>${nfmt(x.statuses.active)}</strong></div>
- <div class="hdStatusTile"><span class="hdStatusDot open"></span><span>VAGA OPEN · sem promotor</span><strong>${nfmt(x.statuses.open)}</strong></div>
+ <div class="hdStatusTile"><span class="hdStatusDot open"></span><span>Sem promotor · sem promotor</span><strong>${nfmt(x.statuses.open)}</strong></div>
  </div></section>`;
 }
 function geographicSet(){
@@ -219,12 +219,12 @@ function geographyDetails(){
  let listHtml=mode==="uf"?(st.detailTab==="people"?peopleList:st.detailTab==="stores"?storeList:sectorList):areaRows;
  const listSize=mode==="uf"?(st.detailTab==="people"?uniquePeople.length:st.detailTab==="stores"?storeRows.length:rows.length):areaRows.length;
  const tabHeader=mode==="uf"?`<div class="hdDetailTabs" role="group" aria-label="Detalhar por setores, lojas ou promotores"><button data-hd-tab="sectors" aria-pressed="${st.detailTab==="sectors"}" class="${st.detailTab==="sectors"?"active":""}">Setores <span>${nfmt(rows.length)}</span></button><button data-hd-tab="stores" aria-pressed="${st.detailTab==="stores"}" class="${st.detailTab==="stores"?"active":""}">Lojas <span>${nfmt(storeRows.length)}</span></button><button data-hd-tab="people" aria-pressed="${st.detailTab==="people"}" class="${st.detailTab==="people"?"active":""}">Promotores <span>${nfmt(peopleIds.size)}</span></button></div>`:"";
- const coverageToolbar=mode==="uf"?`<div class="hdCoverageFilters" role="group" aria-label="Filtrar cobertura da operação">${[["all","Todos"],["active","ATIVO"],["open","VAGA OPEN"],["pending","Pendências"]].map(([value,label])=>`<button data-hd-coverage="${value}" aria-pressed="${st.coverageFilter===value}" class="${st.coverageFilter===value?"selected":""}">${label}</button>`).join("")}</div>`:"";
+ const coverageToolbar=mode==="uf"?`<div class="hdCoverageFilters" role="group" aria-label="Filtrar cobertura da operação">${[["all","Todos"],["active","ATIVO"],["open","Sem promotor"],["pending","Pendências"]].map(([value,label])=>`<button data-hd-coverage="${value}" aria-pressed="${st.coverageFilter===value}" class="${st.coverageFilter===value?"selected":""}">${label}</button>`).join("")}</div>`:"";
  const empty=mode==="uf"?(st.detailTab==="people"?"Nenhum promotor vinculado neste estado.":"Nenhum setor programado neste estado."):"Nenhum resultado.";
  return `<aside class="hdMapDetail" aria-label="Detalhes territoriais da operação">
  <div class="hdDetailFixed">
  <div class="hdScopeTitle"><span class="hdEyebrow">${mode==="national"?"PANORAMA NACIONAL":mode==="region"?"PANORAMA REGIONAL":"EXPLORAÇÃO POR UF"}</span><div class="hdScopeHeading"><h3>${esc(projectMapTitle())}</h3>${st.uf?'<button type="button" class="hdBackLink" data-hd-clear-uf>← Região</button>':st.region?'<button type="button" class="hdBackLink" data-hd-clear-region>← Brasil</button>':""}</div><p>${mode==="national"?"Clique em uma região ou estado no mapa":mode==="uf"?esc(UF_REGIONS[st.uf]):"Clique em um estado no mapa"}</p></div>
- <div class="hdScopeKpis" aria-label="Indicadores do local selecionado"><div><strong>${nfmt(m.filledSectors)}/${nfmt(m.sectors)}</strong><span>Setores ativos / total</span></div><div><strong>${nfmt(m.sectors-m.filledSectors)}</strong><span>VAGA OPEN</span></div><div><strong>${nfmt(m.storesWithPromoter)}/${nfmt(m.stores)}</strong><span>Lojas com promotor / total</span></div><div><strong>${nfmt(m.links)}</strong><span>Promotores únicos</span></div></div>
+ <div class="hdScopeKpis" aria-label="Indicadores do local selecionado"><div><strong>${nfmt(m.filledSectors)}/${nfmt(m.sectors)}</strong><span>Setores ativos / total</span></div><div><strong>${nfmt(m.sectors-m.filledSectors)}</strong><span>Sem promotor</span></div><div><strong>${nfmt(m.storesWithPromoter)}/${nfmt(m.stores)}</strong><span>Lojas com promotor / total</span></div><div><strong>${nfmt(m.links)}</strong><span>Promotores únicos</span></div></div>
  ${coverageToolbar}
  ${tabHeader}
  ${mode==="uf"?`<div class="hdDetailSearch"><span aria-hidden="true">⌕</span><input id="hdScopeSearch" type="search" placeholder="Buscar loja, setor, cidade ou promotor" aria-label="Pesquisar nesta lista" autocomplete="off"/><small id="hdResultsCount">${nfmt(listSize)} registros</small></div>`:""}
@@ -271,40 +271,56 @@ function geoPaths(){
    const badgeW=47+(String(filled).length+String(count).length)*7,badgeH=21;
    const badgeX=px-badgeW/2, badgeY=py-badgeH/2;
    const leader=outside?`<path class="hdMapLeader" d="M ${anchorX.toFixed(1)} ${anchorY.toFixed(1)} L ${px.toFixed(1)} ${py.toFixed(1)}" />`:"";
-   labels.push(`${leader}<g class="hdMapLabel ${outside?"hdMapLabelOutside":""} ${st.uf===uf?"selected":""} ${dimmed} ${count===0?"empty":""}" data-hd-map-uf="${uf}" aria-label="${esc(UF_NAMES[uf])}: ${nfmt(filled)} setores ativos de ${nfmt(count)}; ${nfmt(open)} vagas abertas" role="button" tabindex="0"><title>${esc(UF_NAMES[uf])} · ${nfmt(filled)} ativos / ${nfmt(count)} setores · ${nfmt(open)} vagas abertas</title><rect class="hdMapLabelHit" x="${(badgeX-4).toFixed(1)}" y="${(badgeY-8).toFixed(1)}" width="${badgeW+8}" height="${badgeH+16}" rx="10"/><rect x="${badgeX.toFixed(1)}" y="${badgeY.toFixed(1)}" width="${badgeW}" height="${badgeH}" rx="7"/><text x="${px.toFixed(1)}" y="${(py+3.5).toFixed(1)}" text-anchor="middle">${uf} <tspan class="hdMapLabelNum">${filled}/${count}</tspan></text></g>`);
-   return `<path class="hdMapUF ${selected} ${dimmed} ${coverage}" d="${d}" data-hd-map-uf="${uf}" role="button" tabindex="0" aria-label="${esc(UF_NAMES[uf])}: ${nfmt(filled)} setores ativos de ${nfmt(count)}, ${nfmt(open)} vagas abertas"><title>${esc(UF_NAMES[uf])} · ${nfmt(filled)} ativos / ${nfmt(count)} setores · ${nfmt(open)} vagas abertas</title></path>`;
+   labels.push(`${leader}<g class="hdMapLabel ${outside?"hdMapLabelOutside":""} ${st.uf===uf?"selected":""} ${dimmed} ${count===0?"empty":""}" data-hd-map-uf="${uf}" aria-label="${esc(UF_NAMES[uf])}: ${nfmt(filled)} setores ativos de ${nfmt(count)}; ${nfmt(open)} setores sem promotor" role="button" tabindex="0"><title>${esc(UF_NAMES[uf])} · ${nfmt(filled)} ativos / ${nfmt(count)} setores · ${nfmt(open)} setores sem promotor</title><rect class="hdMapLabelHit" x="${(badgeX-4).toFixed(1)}" y="${(badgeY-8).toFixed(1)}" width="${badgeW+8}" height="${badgeH+16}" rx="10"/><rect x="${badgeX.toFixed(1)}" y="${badgeY.toFixed(1)}" width="${badgeW}" height="${badgeH}" rx="7"/><text x="${px.toFixed(1)}" y="${(py+3.5).toFixed(1)}" text-anchor="middle">${uf} <tspan class="hdMapLabelNum">${filled}/${count}</tspan></text></g>`);
+   return `<path class="hdMapUF ${selected} ${dimmed} ${coverage}" d="${d}" data-hd-map-uf="${uf}" role="button" tabindex="0" aria-label="${esc(UF_NAMES[uf])}: ${nfmt(filled)} setores ativos de ${nfmt(count)}, ${nfmt(open)} setores sem promotor"><title>${esc(UF_NAMES[uf])} · ${nfmt(filled)} ativos / ${nfmt(count)} setores · ${nfmt(open)} setores sem promotor</title></path>`;
  }).join("");
- return `<svg id="hdBrazilSVG" class="hdBrazilSVG" viewBox="0 0 690 620" role="group" aria-label="Mapa interativo do Brasil com setores ativos e vagas abertas por estado">${shapes}<g class="hdMapLabels">${labels.join("")}</g></svg>`;
+ return `<svg id="hdBrazilSVG" class="hdBrazilSVG" viewBox="0 0 690 620" role="group" aria-label="Mapa interativo do Brasil com setores ativos e setores sem promotor por estado">${shapes}<g class="hdMapLabels">${labels.join("")}</g></svg>`;
 }
 function brazilMap(){
  return `<section class="hdCard hdMapCard" aria-labelledby="hdMapTitle">
- <div class="hdCardHead hdMapCardHeader"><div><span class="hdEyebrow">01 · COBERTURA TERRITORIAL</span><h2 id="hdMapTitle">Mapa da operação</h2><p>Rótulo da UF: <b>setores ativos / setores totais</b>. No detalhamento, veja também lojas com promotor e vagas abertas. Os números de lojas e setores não devem ser somados.</p></div><div class="hdMapKey"><span class="hdMapKeyDot"></span><span><b>26 estados + DF</b><small>Explore por território</small></span></div></div>
+ <div class="hdCardHead hdMapCardHeader"><div><span class="hdEyebrow">01 · COBERTURA TERRITORIAL</span><h2 id="hdMapTitle">Mapa da operação</h2><p>Rótulo da UF: <b>setores ativos / setores totais</b>. No detalhamento, veja também lojas com promotor e setores sem promotor. Os números de lojas e setores não devem ser somados.</p></div><div class="hdMapKey"><span class="hdMapKeyDot"></span><span><b>26 estados + DF</b><small>Explore por território</small></span></div></div>
  <div class="hdRegionChips" role="group" aria-label="Selecionar região brasileira"><button data-hd-country aria-pressed="${!st.region&&!st.uf}" class="${!st.region&&!st.uf?"selected":""}">Brasil</button>${Object.keys(REGIONS).map(r=>`<button data-hd-region="${esc(r)}" aria-pressed="${st.region===r&&!st.uf}" class="${st.region===r?"selected":""}">${esc(r)}</button>`).join("")}</div>
- <div class="hdMapLayout"><div class="hdMapFigure"><div class="hdMapCanvas">${geoPaths()}</div><div class="hdMapLegend"><span><i class="allActive"></i> Todas ativas</span><span><i class="mixed"></i> Com promotor e vagas</span><span><i class="allOpen"></i> Só vagas abertas</span><span><i class="zero"></i> Sem setor</span></div><small class="hdGeoCredit">ATIVO / TOTAL · 1 setor pode atender várias lojas · limites estaduais do IBGE</small></div>${geographyDetails()}</div>
+ <div class="hdMapLayout"><div class="hdMapFigure"><div class="hdMapCanvas">${geoPaths()}</div><div class="hdMapLegend"><span><i class="allActive"></i> Todas ativas</span><span><i class="mixed"></i> Com promotor e vagas</span><span><i class="allOpen"></i> Sem promotor</span><span><i class="zero"></i> Sem setor</span></div><small class="hdGeoCredit">ATIVO / TOTAL · 1 setor pode atender várias lojas · limites estaduais do IBGE</small></div>${geographyDetails()}</div>
  </section>`;
 }
 function render({scenario,contract,stores,teams,saved}){
- st.ctx={scenario:"C2",contract:"HORISTA",stores,teams,saved};
- if(!st.data)return '<section class="hdCard"><h2>Preparando painel de gestão…</h2><p>Carregando a fonte oficial Horista publicada no Supabase.</p></section>';
- const x=analyze({model:"HORISTA"}),unfilled=Math.max(0,x.sectors-x.filledSectors);
- return `<div class="hdDashboard">
- ${brazilMap()}
- ${horistaVisuals()}
- <div class="hdSectionHeading"><div><span class="hdEyebrow">03 · RESUMO OPERACIONAL</span><h2>Indicadores Horistas</h2></div><p>Uma única fonte, sem mistura com CLT.</p></div>
- <div class="hdTopMetrics">
- ${summaryMetric("Lojas totais",nfmt(x.stores),"PDVs na aba Controle Operacional","stores")}
- ${summaryMetric("Lojas com promotor",nfmt(x.storesWithPromoter),"Linhas de lojas com PROMOTOR informado","people")}
- ${summaryMetric("Vagas / setores",nfmt(x.sectors),"Códigos GH2 únicos","sectors")}
- ${summaryMetric("Vagas preenchidas",nfmt(x.filledSectors),"Setores com PROMOTOR informado","people")}
- ${summaryMetric("Sem promotor",nfmt(unfilled),"Setores ainda sem vínculo","average")}
- ${summaryMetric("Promotores únicos",nfmt(x.links),"Pessoas vinculadas na fonte","people")}
- ${summaryMetric("Visitas programadas",nfmt(x.planned,st.week==="AVG"?1:0),"Programação da semana selecionada","visits")}
- ${summaryMetric("Média prevista / promotor",x.plannedAverage===null?"—":nfmt(x.plannedAverage,1),"Visitas planejadas nos setores ativos / promotores únicos","visits")}
- ${summaryMetric("Visitas realizadas","Sem dados","Execução ainda não publicada; não equiparar à programação","realized")}
- ${summaryMetric("Setores com pendências",nfmt(x.pendingSectors),"Pendências cadastrais registradas na fonte; filtre por UF","average")}
+ st.ctx={scenario:'C2',contract,stores,teams,saved};
+ if(!st.data)return '<section class="hdCard"><h2>Preparando o painel…</h2><p>Carregando a base consolidada.</p></section>';
+ const ufSet=st.uf?new Set([st.uf]):st.region?new Set(REGIONS[st.region]):null;
+ const rows=scopedStores(ufSet),ts=scopedTeams(ufSet),territory=st.uf?UF_NAMES[st.uf]+' ('+st.uf+')':st.region||'Brasil';
+ const filled=rows.filter(r=>r.promoterName),people=new Set(filled.map(r=>String(r.promoterName).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim())).size;
+ const filledSectors=new Set(filled.map(r=>r.sector)).size,visits=rows.reduce((n,r)=>n+Number(r.visits1),0);
+ const zero=rows.filter(r=>r.visits1===0).length,duplicates=rows.filter(r=>r.sourceObs).length;
+ const source=st.data.sourceState||{},published=source.published_at?new Date(source.published_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Não informado';
+ const statusDefs=[['ATIVO','Ativo','#277a67'],['Sem promotor','Vaga aberta','#d89b33'],['VAGA CONGELADA','Vaga congelada','#8a90a2']];
+ const models=GROUPS.filter(g=>contract==='ALL'||(contract==='CLT'?g.key!=='HORISTA':g.key==='HORISTA'));
+ const daily=[1,2,3,4,5,6,7].map(d=>({d,n:rows.filter(r=>String(r.w1).split(' ').includes(['SEG','TER','QUA','QUI','SEX','SAB','DOM'][d-1])).length}));
+ const maxDay=Math.max(1,...daily.map(x=>x.n));
+ const coverage=models.map(g=>{
+  const list=rows.filter(r=>r.model===g.key);
+  const counts=statusDefs.map(([raw,label,color])=>({label,color,n:list.filter(r=>r.sourceRawStatus===raw).length}));
+  return `<div class="adCoverageRow"><div><b>${esc(g.name)}</b><small>${nfmt(list.length)} vínculos</small></div><div class="adStack" role="img" aria-label="${esc(g.name)}: ${counts.map(x=>x.n+' '+x.label).join(', ')}">${counts.map(x=>`<span style="width:${list.length?x.n/list.length*100:0}%;background:${x.color}"></span>`).join('')}</div><small>${counts.map(x=>nfmt(x.n)+' '+x.label.toLowerCase()).join(' · ')}</small></div>`;
+ }).join('');
+ const daybars=daily.map(x=>`<div class="adDay"><b>${nfmt(x.n)}</b><div class="adDayTrack"><i style="height:${x.n/maxDay*100}%"></i></div><span>${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'][x.d-1]}</span></div>`).join('');
+ return `<div class="hdDashboard attendanceDash">
+ <div class="adHeading"><div><span class="hdEyebrow">VISÃO GERAL · ${esc(territory)}</span><h1>Cobertura da operação</h1><p>Veja o tamanho da equipe, a programação e os pontos que pedem atenção.</p></div><span class="adSource">Base publicada<br><b>${esc(published)}</b></span></div>
+ <div class="adMetrics">
+ ${summaryMetric('Lojas / vínculos',nfmt(rows.length),nfmt(filled.length)+' com promotor na base','stores')}
+ ${summaryMetric('Setores com promotor',nfmt(filledSectors)+' / '+nfmt(ts.length),'Setores ocupados / total da seleção','sectors')}
+ ${summaryMetric('Promotores',nfmt(people),'Nomes únicos vinculados às lojas','people')}
+ ${summaryMetric('Visitas por semana',nfmt(visits),'Frequência exata informada na base','visits')}
  </div>
- ${statusCard()}
- <div class="hdBottomNote"><b>Regra do Console:</b> ATIVO significa setor com PROMOTOR vinculado; VAGA OPEN significa setor sem PROMOTOR. O status original permanece preservado na fonte, e o Console não altera a planilha.</div></div>`;
+ <div class="adTwoCols"><section class="hdCard" aria-labelledby="coverageHeading"><div class="hdCardHead"><div><span class="hdEyebrow">01 · COBERTURA</span><h2 id="coverageHeading">Situação das lojas</h2><p>Cada barra representa os vínculos de loja da seleção.</p></div></div>
+ <div class="adLegend">${statusDefs.map(([raw,label,color])=>`<span><i style="background:${color}"></i>${label}</span>`).join('')}</div>
+ <div class="adCoverage">${coverage}</div>
+ <p class="adFoot">Status preservado da planilha. Vagas congeladas aparecem separadas das setores sem promotor.</p></section>
+ <section class="hdCard" aria-labelledby="daysHeading"><div class="hdCardHead"><div><span class="hdEyebrow">02 · DISTRIBUIÇÃO SEMANAL</span><h2 id="daysHeading">Visitas previstas por dia</h2><p>Programação da base oficial, incluindo lojas sem promotor.</p></div></div>
+ <div class="adDays" role="img" aria-label="${daily.map(x=>['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'][x.d-1]+': '+x.n+' visitas').join('; ')}">${daybars}</div>
+ <p class="adFoot">${nfmt(visits)} visitas previstas. Realização e check-in ainda não estão disponíveis neste painel.</p></section></div>
+ <section class="adAttention" aria-labelledby="attentionHeading"><div><span class="hdEyebrow">03 · PARA CONFERIR</span><h2 id="attentionHeading">Pontos de atenção</h2></div><div class="adAttentionItems"><button type="button" data-ad-issue="zero"><b>${nfmt(zero)}</b><span>lojas com frequência zero<small>Consultar na base; nenhuma visita é criada automaticamente.</small></span><span aria-hidden="true">›</span></button><button type="button" data-ad-issue="identity"><b>${nfmt(duplicates)}</b><span>identificações a conferir<small>Linhas preservadas; vínculos ambíguos não liberam sugestões.</small></span><span aria-hidden="true">›</span></button></div></section>
+ <details class="adMapDisclosure"><summary>Explorar cobertura por região, UF, setor e loja</summary>${brazilMap()}</details>
+ <p class="adFoot">Fonte única: ${esc(source.file_name||'Base_atendimento_HARALD_atualizada.xlsx')} · aba ${esc(source.sheet_name||'detalhado (2)')}. Um vínculo é uma linha da planilha; a mesma loja física pode aparecer em mais de um setor. Horas de atendimento não constam nesta fonte.</p>
+ </div>`;
 }
 function setRegion(r){
  if(!REGIONS[r])return;
@@ -316,6 +332,7 @@ function setUf(uf){
 }
 function refresh(){window.haraldApp?.refresh?.();}
 function handleAction(el){
+ if(el.hasAttribute("data-ad-issue")){window.haraldApp?.showIssue?.(el.dataset.adIssue,st.uf,st.region?REGIONS[st.region]:null);return true;}
  if(el.hasAttribute("data-hd-tab")){if(["sectors","stores","people"].includes(el.dataset.hdTab)){st.detailTab=el.dataset.hdTab;refresh();}return true;}
  if(el.hasAttribute("data-hd-coverage")){const v=el.dataset.hdCoverage;if(["all","active","open","pending"].includes(v)){st.coverageFilter=v;refresh();}return true;}
  if(el.hasAttribute("data-hd-week")){const v=el.dataset.hdWeek;if(["AVG","1","2"].includes(v)){st.week=v;refresh();}return true;}

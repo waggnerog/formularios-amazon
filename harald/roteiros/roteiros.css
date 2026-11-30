@@ -109,3 +109,5 @@ button.danger-action{color:#a73c42;background:#fff9f8;border-color:#edc7c8}
 button.danger-action:hover{background:#ffe9e6;border-color:#db9ea2}
 .tag.deleted{background:#fbe8e8;color:#9d363b}
 .tag.archived{background:#edf0f6;color:#536078}
+
+.visit-count{padding:14px 16px;background:#fff5e2;border:1px solid #e0be7d;color:#80551d;border-radius:10px;font-size:15px;font-weight:750}.visit-count.is-complete{background:#eaf6ef;color:#28684f;border-color:#a4d2b8}button[aria-disabled=true]{opacity:.65}.day-hint{font-size:15px;line-height:1.7}.choice{min-height:54px}.drawer-error{font-size:15px;line-height:1.6}.planning-notes{font-size:13px}

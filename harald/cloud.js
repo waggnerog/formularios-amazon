@@ -107,15 +107,23 @@ function startRouteNotifications(){
 }
 
 async function loadData(){
- const [sourceRows,sourceStates,notes,timeline,privateSource]=await Promise.all([
-  getAll("harald_horista_console_rows","*","is_current=eq.true"),
-  getAll("harald_horista_source_state","*","source_key=eq.controle_operacional_horistas"),
+ const [canonicalRows,sourceStates,notes,timeline,privateSource]=await Promise.all([
+  getAll("harald_attendance_console","*","order=source_row.asc"),
+  getAll("harald_attendance_sources","*","is_current=eq.true"),
   getAll("harald_notes","target_type,target_key,scenario_code,note_body"),
   getAll("harald_timeline","id,target_type,target_key,scenario_code,event_type,description,metadata,created_by,created_at"),
   role==="admin"?getAll("harald_horista_private_rows","*","is_current=eq.true"):Promise.resolve([])
  ]);
- if(!sourceRows.length)throw Error("A fonte oficial Horista ainda não foi publicada. Atualize o arquivo Controle Operacional Horistas.xlsx.");
+ if(!canonicalRows.length)throw Error("A base consolidada ainda não foi publicada. Nenhuma base anterior será usada.");
  const sourceState=sourceStates[0]||null;
+ if(canonicalRows.length!==sourceState?.row_count||canonicalRows.some(r=>r.source_version!==sourceState.source_version))throw Error("Carga incompleta da base. Atualize a página para tentar novamente.");
+ const dayLabels=['SEG','TER','QUA','QUI','SEX','SAB','DOM'];
+ const sourceRows=canonicalRows.map(r=>({...r,promoter_name:r.assigned_name||'',
+  vacancy_status_raw:r.status,vacancy_status:r.status==='ATIVO'?'active':r.status==='VAGA CONGELADA'?'frozen':'open',
+  days_week1:r.days.map(d=>dayLabels[d-1]).join(' '),days_week2:r.days.map(d=>dayLabels[d-1]).join(' '),
+  registration_pending:r.duplicate_pdv?'Código de PDV repetido na fonte':r.ambiguous_key?'Identificação histórica de loja ambígua':'',
+  store_weekly_hours:null,service_time:null
+ }));
  const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim();
  const digits=v=>String(v||"").replace(/\D/g,"");
  const phone=v=>{const n=digits(v);return n.length===12&&n.startsWith("0")?n.slice(1):n;};
@@ -138,13 +146,13 @@ async function loadData(){
   return {
    id,src:id,sc:"C2",sector:row.sector_code,n:row.store_name||"Loja não informada",city:row.city||"",uf:row.state_code||"",
    c:row.cnpj||"",b:row.banner||"",end:row.store_address||"",pri:row.priority||"",district:row.store_neighborhood||"",
-   cep:row.store_postal_code||"",visitH:Number(row.service_time||0),visits1:Number(row.weekly_visits||0),model:"HORISTA",
+   cep:row.store_postal_code||"",visitH:Number(row.service_time||0),visits1:Number(row.weekly_visits),model:row.model,
    hours:Number(row.store_weekly_hours||0),teamHours:Number(row.team_weekly_hours||0),w1:row.days_week1||"",w2:row.days_week2||"",
    region:row.region||"",modal:row.modal||"",lat:row.received_lat??row.centroid_lat??"",lon:row.received_lon??row.centroid_lon??"",
-   rev:row.reviewed||"Controle Operacional",phase:"HORISTAS",channel:"",legal:"",charge:1,
+   rev:row.reviewed||"Controle Operacional",phase:row.model,channel:row.channel||"",legal:"",charge:1,involvesName:row.involves_name||"",sourceRow:row.source_row,sourceVersion:row.source_version,sourceRawStatus:row.status,agency:row.agency||"",noDuration:true,
    weekKm:Number(row.km_store_week||0),rateAvg:Number(row.avg_displacement||0),
    situation:row.registration_pending||"",sourceObs:row.registration_pending||"",
-   sourceStatus:sourceStatusToPerson([row]),routeStatus:row.route_status||"",promoterName:row.promoter_name||"",promoterPhone:phone(row.phone),promoterId:row.promoter_name?personId(row.promoter_name):null
+   sourceStatus:row.status,routeStatus:row.route_status||"",promoterName:row.promoter_name||"",promoterPhone:phone(row.phone),promoterId:row.promoter_name?personId(row.promoter_name):null
   };
  });
  const visibleTeams=[...groups.entries()].map(([sector,rows])=>{
@@ -153,7 +161,7 @@ async function loadData(){
   const reserve=Number(rows.find(x=>x.travel_reserve_hours!=null)?.travel_reserve_hours||0);
   const capacity=Number(rows.find(x=>x.capacity_weekly_hours!=null)?.capacity_weekly_hours||0);
   return {
-   sc:"C2",sector,model:"HORISTA",uf:first.state_code||"",cities,pdvs:rows.length,
+   sc:"C2",sector,model:first.model,uf:first.state_code||"",cities,pdvs:rows.length,
    visits:rows.reduce((a,x)=>a+Number(x.weekly_visits||0),0),hours:teamHours||rows.reduce((a,x)=>a+Number(x.store_weekly_hours||0),0),
    reserve,capacity,region:first.region||"",modal:first.modal||"",km1:Number(first.km_week1||0),km2:Number(first.km_week2||0),
    kmAvg:Number(first.km_month_avg||0),kmMonth:Number(first.km_month_avg||0),kmMaxDay:Number(first.km_max_day||0),
@@ -172,9 +180,9 @@ async function loadData(){
   const first=rows.find(x=>x.phone||x.email)||rows[0];
   return {
    id,full_name:first.promoter_name,whatsapp:phone(first.phone),registration_number:null,supervisor_name:null,supervisor_phone:null,
-   status:sourceStatusToPerson(rows),hiring_type:"HORISTA",profile:"HORISTA",admission_date:null,scheduled_start_date:null,
-   weekly_schedule:null,coordinator_name:null,geniale_manager:null,job_title:"Promotor Horista",
-   employment_source:"Controle Operacional Horistas.xlsx",transport_mode:first.modal||null,vehicle_type:null,mob2:null,source_row:first.source_row
+   status:sourceStatusToPerson(rows),hiring_type:first.model==="HORISTA"?"HORISTA":"CLT",profile:first.model,admission_date:null,scheduled_start_date:null,
+   weekly_schedule:null,coordinator_name:null,geniale_manager:null,job_title:"Promotor",
+   employment_source:sourceState?.file_name||"Base consolidada",transport_mode:first.modal||null,vehicle_type:null,mob2:null,source_row:first.source_row
   };
  });
  const occupancies=[];
@@ -241,10 +249,10 @@ async function loadData(){
  document.body.classList.remove("auth-locked");document.body.classList.add("haraldSourceManaged");$("#authGate")?.remove();
  const header=$(".topTools");
  if(header&&!$("#cloudStatus")){const el=document.createElement("div");el.className="cloudUser";el.innerHTML='<span id="cloudStatus" aria-live="polite">☁ Fonte oficial</span><button type="button" id="haraldLogout" title="Encerrar sessão">Sair</button>';header.appendChild(el);$("#haraldLogout").onclick=logout;}
- setStatus("☁ Controle Operacional sincronizado");
- const sourceContracts=[{source_key:"horista",display_name:"Controle Operacional Horistas",expected_file_name:sourceState?.file_name||"Controle Operacional Horistas.xlsx",updated_at:sourceState?.processed_at||null,notes:{source_of_truth:true,scope:"HORISTA_ONLY",library_file_id:sourceState?.library_file_id||null}}];
+ setStatus("☁ Base consolidada publicada");
+ const sourceContracts=[{source_key:"attendance",display_name:"Base consolidada",expected_file_name:sourceState?.file_name,updated_at:sourceState?.published_at,notes:{source_of_truth:true,scope:"ALL",library_file_id:sourceState?.library_file_id}}];
  window.haraldPeople?.hydrate({persons,occupancies,notes,timeline,privateRows,teams:visibleTeams,stores:visibleStores,role,sourceManaged:true,api});
- window.haraldDashboard?.hydrate({persons,occupancies,routeDays,sectorStatuses,sectorCandidates:[],actualVisits:[],actualImports:[],sourceContracts,sourceState,stores:visibleStores,teams:visibleTeams,role});
+ window.haraldDashboard?.hydrate({persons,occupancies,routeDays,sectorStatuses,sectorCandidates:[],actualVisits:[],actualImports:[],sourceContracts,sourceState:{...sourceState,processed_at:sourceState?.published_at},stores:visibleStores,teams:visibleTeams,role});
  window.haraldApp?.refresh?.();
 }
 async function savePerson(){
@@ -291,8 +299,8 @@ async function importLocal(){
 }
 
 async function latestNetworkRun(){
- const rows=await api("harald_sync_runs?select=id,imported_at&order=id.desc&limit=1");
- return rows?.[0]?.id||0;
+ const rows=await api("harald_attendance_sources?select=published_at&is_current=eq.true");
+ return rows?.[0]?.published_at?Date.parse(rows[0].published_at):0;
 }
 async function beginNetworkWatch(){
  if(role!=="admin"||networkWatchTimer)return;

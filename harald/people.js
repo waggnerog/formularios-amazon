@@ -38,7 +38,7 @@ function header(){
 }
 function navigation(){
  const opts=[["sectors","▦","Setores e vagas"],["people","♙","Promotores"],["timeline","◷","Linha do tempo"]];
- return `<div class="hpSideNav"><div class="hpSideTitle">CONTROLE OPERACIONAL · HORISTAS</div>${opts.map(([id,ico,label])=>`<button class="hpSideBtn ${(state.screen===id||(state.screen==="sector"&&id==="sectors"))?"sel":""}" data-hpa="nav" data-id="${id}"><span>${ico}</span>${label}</button>`).join("")}<div class="hpSideTitle hpSideTitleLower">ATENÇÃO</div><div class="hpGuide"><b>Fonte oficial externa</b><p>Vagas, promotores e roteiros vêm do arquivo Controle Operacional Horistas.xlsx. O Console é consulta; alterações são feitas no chat Controle Operacional.</p></div></div>`;
+ return `<div class="hpSideNav"><div class="hpSideTitle">BASE CONSOLIDADA</div>${opts.map(([id,ico,label])=>`<button class="hpSideBtn ${(state.screen===id||(state.screen==="sector"&&id==="sectors"))?"sel":""}" data-hpa="nav" data-id="${id}"><span>${ico}</span>${label}</button>`).join("")}<div class="hpSideTitle hpSideTitleLower">ATENÇÃO</div><div class="hpGuide"><b>Fonte oficial externa</b><p>Vagas, promotores e roteiros vêm do arquivo Base_atendimento_HARALD_atualizada.xlsx. O Console é consulta; alterações são feitas no chat Controle Operacional.</p></div></div>`;
 }
 function bread(){
  const entry=state.screen==="sector"?"Histórico do setor":state.screen==="person"?"Ficha do promotor":state.screen==="store"?"Histórico da loja":state.screen==="people"?"Promotores":state.screen==="timeline"?"Linha do tempo":"Setores e vagas";
@@ -46,13 +46,13 @@ function bread(){
 }
 function controls(forceList=false){
  if(!forceList&&["sector","person","store"].includes(state.screen))return `<button class="hpSoft" data-hpa="back">← Voltar à visão geral</button>`;
- return `<div class="hpControls"><div class="hpSearchBox"><span>⌕</span><input id="hpSearch" placeholder="Buscar setor, cidade ou promotor" value="${E(state.search)}" aria-label="Pesquisar registros" /></div><select id="hpContactFilter" aria-label="Filtro por contato"><option value="ALL" ${state.contact==="ALL"?"selected":""}>Todos os contatos</option><option value="WITH" ${state.contact==="WITH"?"selected":""}>✓ Com contato</option><option value="WITHOUT" ${state.contact==="WITHOUT"?"selected":""}>! Sem contato</option></select><span class="hpSecure">HORISTAS · C2 · FONTE OFICIAL</span></div>`;
+ return `<div class="hpControls"><div class="hpSearchBox"><span>⌕</span><input id="hpSearch" placeholder="Buscar setor, cidade ou promotor" value="${E(state.search)}" aria-label="Pesquisar registros" /></div><select id="hpContactFilter" aria-label="Filtro por contato"><option value="ALL" ${state.contact==="ALL"?"selected":""}>Todos os contatos</option><option value="WITH" ${state.contact==="WITH"?"selected":""}>✓ Com contato</option><option value="WITHOUT" ${state.contact==="WITHOUT"?"selected":""}>! Sem contato</option></select><span class="hpSecure">${state.filter==="ALL"?"CONSOLIDADO":state.filter} · FONTE OFICIAL</span></div>`;
 }
 function dash(){
  const teams=sectorList(),occupied=teams.filter(t=>!!openOcc(t.sector)),missing=teams.length-occupied.length;
  const unique=new Set(occupied.flatMap(t=>currentPeople(t.sector).map(p=>p.id))).size;
  return `<div class="hpMetrics">${[
-  ["Vagas Horistas",teams.length,"Setores na fonte oficial","blue"],
+  ["Setores na seleção",teams.length,"Setores na fonte oficial","blue"],
   ["Preenchidas",occupied.length,"Setores com promotor","green"],
   ["Sem promotor",missing,"Setores ainda sem vínculo","grey"],
   ["Promotores únicos",unique,"Pessoas vinculadas","amber"]].map(x=>`<div class="hpMetric ${x[3]}"><div>${E(x[0])}</div><strong>${x[1].toLocaleString("pt-BR")}</strong><small>${E(x[2])}</small></div>`).join("")}</div>`;
@@ -326,12 +326,12 @@ async function submit(e){
  }catch(err){alert("Não foi possível salvar.\n"+(err.message||err));if(btn){btn.disabled=false;btn.textContent="Tentar novamente";}}
 }
 function hydrate(payload){
- state.people=payload.persons||[];state.occupancies=payload.occupancies||[];state.timeline=payload.timeline||[];state.notes=payload.notes||[];state.privateRows=payload.privateRows||[];state.sectors=payload.teams||[];state.stores=payload.stores||[];state.role=payload.role||"viewer";state.sourceManaged=payload.sourceManaged===true;state.scenario="C2";state.filter="HORISTA";state.api=payload.api;
+ state.people=payload.persons||[];state.occupancies=payload.occupancies||[];state.timeline=payload.timeline||[];state.notes=payload.notes||[];state.privateRows=payload.privateRows||[];state.sectors=payload.teams||[];state.stores=payload.stores||[];state.role=payload.role||"viewer";state.sourceManaged=payload.sourceManaged===true;state.scenario="C2";state.filter="ALL";state.api=payload.api;
  bindNav();if(root)render();
 }
 function reset(){
  close();state.people=[];state.occupancies=[];state.timeline=[];state.notes=[];state.privateRows=[];state.api=null;
  document.getElementById("hpNavEntry")?.remove();
 }
-window.haraldPeople={hydrate,reset,open,openSector:(sector,scenario)=>open("sector",sector,null,scenario||"C2"),openPerson:id=>open("person",null,id),openStore:(storeId,scenario)=>{state.store=storeId;open("store",null,null,scenario||"C2");}};
+window.haraldPeople={hydrate,setContract:value=>{if(["ALL","HORISTA","CLT"].includes(value))state.filter=value;},reset,open,openSector:(sector,scenario)=>open("sector",sector,null,scenario||"C2"),openPerson:id=>open("person",null,id),openStore:(storeId,scenario)=>{state.store=storeId;open("store",null,null,scenario||"C2");}};
 })();
