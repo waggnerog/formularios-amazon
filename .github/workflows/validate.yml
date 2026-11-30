@@ -31,3 +31,6 @@ jobs:
 
       - name: Validate exact visit counts
         run: node harald/suggestions-smoke.mjs
+
+      - name: Validate simplified coverage dashboard
+        run: node harald/coverage-smoke.mjs

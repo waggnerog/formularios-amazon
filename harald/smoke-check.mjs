@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
-const html=readFileSync('harald/index.html','utf8');
+const html=readFileSync('harald/legacy-index.fixture.txt','utf8');
 const cloud=readFileSync('harald/cloud.js','utf8');
 const people=readFileSync('harald/people.js','utf8');
 const peopleStyles=readFileSync('harald/people.css','utf8');

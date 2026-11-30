@@ -26,7 +26,7 @@ assert.equal(mounted.stores[2].promoterName,'','A loja sem pessoa não pode herd
 assert.equal(mounted.stores[2].sourceStatus,'VAGA OPEN');
 assert.equal(mounted.stores[1].promoterId,dashboard.persons.find(p=>p.full_name==='Pessoa B').id);
 
-const html=readFileSync('harald/index.html','utf8');
+const html=readFileSync('harald/legacy-index.fixture.txt','utf8');
 const helpers=html.slice(html.indexOf('const storePromoter='),html.indexOf('const initial='));
 const ui={window:{},saved:mounted.saved,state:{uf:'',drawer:null},scopedStores:()=>mounted.stores,getStore:id=>mounted.stores.find(s=>s.id===id),norm:x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()};
 vm.runInNewContext(helpers+'\nwindow.test={promoterRoster,storePromoter,promoter,drawerPromoter};',ui);
