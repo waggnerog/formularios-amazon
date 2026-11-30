@@ -292,7 +292,7 @@ function render({scenario,contract,stores,teams,saved}){
  const filledSectors=new Set(filled.map(r=>r.sector)).size,visits=rows.reduce((n,r)=>n+Number(r.visits1),0);
  const zero=rows.filter(r=>r.visits1===0).length,duplicates=rows.filter(r=>r.sourceObs).length;
  const source=st.data.sourceState||{},published=source.published_at?new Date(source.published_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Não informado';
- const statusDefs=[['ATIVO','Ativo','#277a67'],['Sem promotor','Vaga aberta','#d89b33'],['VAGA CONGELADA','Vaga congelada','#8a90a2']];
+ const statusDefs=[['ATIVO','Ativo','#277a67'],['VAGA OPEN','Vaga aberta','#d89b33'],['VAGA CONGELADA','Vaga congelada','#8a90a2']];
  const models=GROUPS.filter(g=>contract==='ALL'||(contract==='CLT'?g.key!=='HORISTA':g.key==='HORISTA'));
  const daily=[1,2,3,4,5,6,7].map(d=>({d,n:rows.filter(r=>String(r.w1).split(' ').includes(['SEG','TER','QUA','QUI','SEX','SAB','DOM'][d-1])).length}));
  const maxDay=Math.max(1,...daily.map(x=>x.n));
@@ -313,7 +313,7 @@ function render({scenario,contract,stores,teams,saved}){
  <div class="adTwoCols"><section class="hdCard" aria-labelledby="coverageHeading"><div class="hdCardHead"><div><span class="hdEyebrow">01 · COBERTURA</span><h2 id="coverageHeading">Situação das lojas</h2><p>Cada barra representa os vínculos de loja da seleção.</p></div></div>
  <div class="adLegend">${statusDefs.map(([raw,label,color])=>`<span><i style="background:${color}"></i>${label}</span>`).join('')}</div>
  <div class="adCoverage">${coverage}</div>
- <p class="adFoot">Status preservado da planilha. Vagas congeladas aparecem separadas das setores sem promotor.</p></section>
+ <p class="adFoot">Status preservado da planilha. Vagas congeladas aparecem separadas das vagas abertas.</p></section>
  <section class="hdCard" aria-labelledby="daysHeading"><div class="hdCardHead"><div><span class="hdEyebrow">02 · DISTRIBUIÇÃO SEMANAL</span><h2 id="daysHeading">Visitas previstas por dia</h2><p>Programação da base oficial, incluindo lojas sem promotor.</p></div></div>
  <div class="adDays" role="img" aria-label="${daily.map(x=>['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'][x.d-1]+': '+x.n+' visitas').join('; ')}">${daybars}</div>
  <p class="adFoot">${nfmt(visits)} visitas previstas. Realização e check-in ainda não estão disponíveis neste painel.</p></section></div>

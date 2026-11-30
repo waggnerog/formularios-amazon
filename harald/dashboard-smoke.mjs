@@ -52,7 +52,7 @@ const dashboardData={
  sectorCandidates:[],actualVisits:[],actualImports:[],
  sourceContracts:[{source_key:'horista',display_name:'Controle Operacional Horistas',expected_file_name:'Base_atendimento_HARALD_atualizada.xlsx',notes:{source_of_truth:true}}],
  sourceState:{
-  file_name:'Controle Operacional Horistas.xlsx',
+  file_name:'Base_atendimento_HARALD_atualizada.xlsx',
   processed_at:'2026-11-11T13:50:00Z',
   quality:{filled_with_open_status_count:1,status_not_informed_sector_count:1}
  }
@@ -68,6 +68,7 @@ assert.ok(initial.includes('Cobertura da operação'));
 assert.ok(initial.includes('Situação das lojas'));
 assert.ok(initial.includes('Visitas previstas por dia'));
 assert.ok(initial.includes('Vaga congelada'));
+assert.ok(initial.includes('1 vaga aberta'),'Status bruto VAGA OPEN deve entrar na cobertura');
 assert.ok(initial.includes('não estão disponíveis'));
 assert.match(initial,/Visitas por semana<\/div><strong>4<\/strong>/);
 assert.match(initial,/Promotores<\/div><strong>1<\/strong>/);
