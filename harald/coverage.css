@@ -81,3 +81,71 @@ main{padding:13px 23px 15px}
  .charts{gap:8px}
  .donutWrap{grid-template-columns:115px 1fr}
 }
+
+/* Executive visual hierarchy — coverage first; keep the first viewport compact. */
+:root{--positive:#287554;--positive-deep:#205a43;--positive-soft:#e6f3eb;--motion:cubic-bezier(.22,.75,.22,1)}
+body{background:radial-gradient(ellipse at 89% 0%,#ffe4d4 0,transparent 30%),radial-gradient(ellipse at 0 72%,#e4efe6 0,transparent 38%),#f4f2ef}
+.glass{border-color:#ffffffdc;box-shadow:0 8px 28px #352b2310}
+.kpi.occupied{background:linear-gradient(125deg,#287554,#205a43);color:white;border-color:#28694e}
+.kpi.occupied strong,.kpi.occupied small{color:#fff}
+.kpi.occupied:hover{background:linear-gradient(125deg,#2e805c,#205a43)}
+.kpi.open{background:#fff9f5;color:#713b29;border-color:#f2ddcf}
+.kpi.open strong{color:#b34b31}
+.kpi.open small{color:#815e50}
+.kpi.open:hover{background:#fff2e9}
+.heading h2{font-weight:750;letter-spacing:-.3px}
+.mapCard,.charts article{padding:14px 17px}
+.analytics{gap:12px}
+.mapCard{overflow:hidden}
+#map svg{overflow:visible}
+.legend[data-mode="occupied"] i{background:linear-gradient(90deg,#dceee4,#a1cdb1,#5eaa80,#287554)}
+.legend[data-mode="open"] i{background:linear-gradient(90deg,#ffe3d5,#f6b38f,#e48256,#bd492d)}
+.legend[data-mode="all"] i{background:linear-gradient(90deg,#e7e3df,#c9bfb7,#99897f,#69574e)}
+.donutWrap{grid-template-columns:minmax(112px,1fr) minmax(130px,1fr);gap:12px}
+.donutWrap svg{max-height:190px;margin:auto}
+.donutWrap text:first-of-type{fill:var(--positive-deep);font-weight:850}
+.donutTotal{font-size:12px;margin:0 5px 4px;color:var(--muted)}
+.donutTotal strong{font-size:17px;color:var(--ink);margin-right:3px}
+.donutLegend button{min-height:34px;border-radius:9px}
+.track{height:12px;background:#eaf0eb}
+.track b{background:linear-gradient(90deg,#9acbac,#418e65,#287554)}
+.rankRow{min-height:33px;border-radius:9px}
+.rankRow:hover,.donutLegend button:hover{background:#eaf3ed}
+.rankRow>b:last-child{color:var(--positive-deep);font-variant-numeric:tabular-nums}
+button,a,.kpi,.store{transition:background-color .18s,border-color .18s,box-shadow .18s,transform .18s var(--motion),color .18s}
+.kpi:hover,.store:hover{transform:translateY(-2px);box-shadow:0 10px 22px #332b2014}
+button:active{transform:translateY(1px)}
+#map path{transition:fill .2s,stroke .18s,stroke-width .18s,filter .18s;stroke-width:1}
+#map path:hover,#map path:focus-visible{stroke:#23593f;stroke-width:2;filter:brightness(1.06)}
+.donutWrap circle[tabindex]{transition:stroke-width .18s,filter .18s}
+.donutWrap circle[tabindex]:focus-visible,.donutWrap circle[tabindex]:hover{stroke-width:24;filter:brightness(1.06)}
+dialog{border-radius:22px 0 0 22px;overscroll-behavior:contain;scrollbar-gutter:stable}
+dialog[open]{animation:drawerEnter .29s var(--motion) both}
+dialog[open]::backdrop{animation:shadeEnter .24s ease-out both}
+dialog.closing{animation:drawerExit .21s ease-in both}
+dialog.closing::backdrop{animation:shadeExit .21s ease-in both}
+@keyframes drawerEnter{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@keyframes drawerExit{from{transform:translateX(0)}to{transform:translateX(100%)}}
+@keyframes shadeEnter{from{opacity:0}to{opacity:1}}
+@keyframes shadeExit{from{opacity:1}to{opacity:0}}
+#refresh[aria-busy=true]{animation:refreshSpin .8s linear infinite}
+@keyframes refreshSpin{to{transform:rotate(360deg)}}
+@media(min-width:921px){
+ .analytics{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr)}
+ .charts{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+ .charts article{justify-content:space-between}
+ .charts .heading{margin-bottom:6px}
+ #map svg{height:clamp(225px,calc(100dvh - 284px),540px)}
+ .donutWrap svg{max-height:clamp(120px,calc((100dvh - 430px)/2 + 105px),190px)}
+ .rankRow{min-height:clamp(29px,calc((100dvh - 440px)/7),42px)}
+}
+@media(min-width:921px) and (max-height:760px){
+ .mapCard,.charts article{padding:10px 14px}
+ #map svg{height:clamp(205px,calc(100dvh - 261px),465px)}
+ .donutWrap svg{max-height:clamp(108px,calc(100dvh - 470px),155px)}
+ .rankRow{min-height:28px}
+ .donutLegend button{min-height:29px}
+}
+@media(max-width:920px){.donutWrap{grid-template-columns:minmax(90px,1fr) minmax(100px,1fr);gap:6px}}
+@media(max-width:650px){.mapCard,.charts article{padding:12px}.donutWrap{grid-template-columns:minmax(120px,1fr) 1fr;gap:10px}.donutWrap svg{max-height:165px}dialog{border-radius:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
