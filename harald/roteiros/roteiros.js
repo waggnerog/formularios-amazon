@@ -205,7 +205,7 @@ function openStore(index) {
   }
   showDrawer(store.name, `
     <p class="muted">${esc(store.address || (store.city + "/" + store.uf))} · ${esc(store.sector)}</p>
-    ${store.week1 || store.week2 ? `<details><summary>Ver roteiro atual</summary><p class="muted">Semana 1 · ${esc(store.week1 || "—")}<br>Semana 2 · ${esc(store.week2 || "—")}</p></details>` : ""}
+    ${store.week1 || store.week2 ? `<details><summary>Ver roteiro atual</summary><p class="muted">Dias na base · ${esc(store.week1 || "0 visitas previstas")}</p></details>` : ""}
     <form id="store-form" class="flow"><fieldset><legend>Em quais dias você pode atender esta loja?</legend>
       <p class="muted day-hint">Esta loja tem <strong>${visitCount(limit)} por semana</strong>. ${limit===0?"A base não prevê atendimento. Confirme para continuar sem criar visitas.":""} Escolha exatamente ${limit} ${limit === 1 ? "dia" : "dias"} de segunda a sexta. Para trocar um dia, desmarque a escolha anterior.</p><div class="choices">
       ${routeDays.map((day, i) => `<label class="choice"><input type="checkbox" name="day" value="${i + 1}" ${saved?.includes(i + 1) ? "checked" : ""}> ${day}</label>`).join("")}
