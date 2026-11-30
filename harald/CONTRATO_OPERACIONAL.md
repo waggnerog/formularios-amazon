@@ -31,3 +31,9 @@ Cada atualização futura deve publicar um novo snapshot íntegro e ativá-lo so
 ## Verificações
 
 Testes de contrato e privacidade, setores compartilhados, filtros por modelo, gráficos e mapa; testes da frequência exata e casos inválidos. A validação transacional do RPC cobre falta, excesso, assinatura desatualizada, lojas faltantes, frequência zero e sessão inválida, sem manter dados de teste.
+
+## Indicadores executivos — revisão 30/11/2026
+
+A dashboard diferencia: setor (código permanente), posição fechada (setor com ao menos um vínculo ATIVO com promotor válido), posição aberta (setor sem promotor com status VAGA OPEN), congelada (setor sem promotor e sem status VAGA OPEN, com status VAGA CONGELADA), e setor parcial (ocupado com vínculo aberto). A base não comprova que toda posição aberta esteja liberada para contratação. A contagem de promotores é de nomes normalizados distintos, calculada no servidor sobre o recorte autorizado, inclusive quando o perfil não pode ver nomes. Lojas distintas usam a combinação normalizada UF + cidade + nome + endereço, e não apenas código Involves (há códigos conflitantes). Loja com ao menos um vínculo ativo tem cobertura; a lista física permite abrir todos os vínculos. Vínculos e lojas não devem ser somados como se fossem a mesma unidade. A cobertura não comprova execução de visitas.
+
+Na publicação atual: 75 promotores (52 horistas, 23 CLT), 233 setores (82 fechados, 150 abertos, 1 congelado; 6 parciais), 712 lojas distintas (388 com promotor, 309 abertas, 15 congeladas) e 717 vínculos. Os valores são referência de auditoria, não constantes do produto.

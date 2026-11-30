@@ -149,3 +149,50 @@ dialog.closing::backdrop{animation:shadeExit .21s ease-in both}
 @media(max-width:920px){.donutWrap{grid-template-columns:minmax(90px,1fr) minmax(100px,1fr);gap:6px}}
 @media(max-width:650px){.mapCard,.charts article{padding:12px}.donutWrap{grid-template-columns:minmax(120px,1fr) 1fr;gap:10px}.donutWrap svg{max-height:165px}dialog{border-radius:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Lumio-inspired petroleum glass, positive green and restrained negative red. */
+:root{--ink:#18323b;--muted:#527079;--line:#d9e4e6;--positive:#287b63;--positive-deep:#225f4e;--positive-soft:#e4f2ea;--red:#bc5559;--orange:#bc5559;--surface:rgba(255,255,255,.83);--shadow:0 10px 28px #143b4910}
+body{background:linear-gradient(145deg,#0b3444 0,#1d5968 19%,#a7c5ca 34%,#edf2f2 55%,#f6f8f8 100%);background-attachment:fixed}
+.glass{background:rgba(255,255,255,.85);border:1px solid #ffffffb8;box-shadow:0 8px 27px #143b4910;backdrop-filter:blur(18px)}
+.top{background:rgba(10,48,63,.64);color:#fff;box-shadow:0 8px 20px #0a293b26;border-color:#ffffff30}
+.top .brand i{background:linear-gradient(140deg,#d3f2ef,#75c6c1 65%,#448c96)}
+.top .brand span,.top .source{color:#d4e9ec}
+.top .seg{background:#ffffff14}
+.top .seg button{color:#e6f3f4}
+.top .seg button[aria-pressed=true]{background:#f4faf9;color:#173d49}
+.top nav button,.top .source button{background:#ffffff14;border-color:#ffffff38;color:#fff}
+.top nav button:hover,.top .source button:hover{background:#ffffff28}
+.top a:hover{color:#fff;text-decoration:underline}
+.live{background:#76dab2}
+.kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+.kpi{background:rgba(255,255,255,.89);border-color:#ffffffbf}
+.kpi strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi.occupied{background:linear-gradient(135deg,#2d8066,#205b50);border-color:#3d8974}
+.kpi.occupied:hover{background:linear-gradient(135deg,#358c70,#205b50)}
+.kpi.open{background:#fff9fa;border-color:#ead5d8;color:#7b3941}
+.kpi.open strong{color:#ad444d}.kpi.open small{color:#80595f}.kpi.open:hover{background:#f8e7ea}
+.kpi.people{background:linear-gradient(140deg,#e8f4f4,#fff);cursor:default}
+.kpi.people:hover{transform:none;box-shadow:var(--shadow)}
+.kpi.people .arrow{color:#397986}
+.kpi.storeMetric:hover,.kpi.all:hover{background:#e8f1f2}
+.eyebrow{color:#32677a}.quiet{color:#27677a}.primary{background:#174655;border-color:#174655}.primary:hover{background:#225e6b}
+.heading h2{color:#193741}.heading p{color:#59747c}
+#map path{stroke:#f7fbfb}
+#map text{fill:#183743;stroke:#f7fbfb}
+.legend[data-mode="occupied"] i{background:linear-gradient(90deg,#dceee6,#a8d2bf,#65aa8c,#287b63)}
+.legend[data-mode="open"] i{background:linear-gradient(90deg,#f1dadd,#dfa3a8,#cc747c,#aa424c)}
+.legend[data-mode="all"] i{background:linear-gradient(90deg,#dce9ec,#aac7cf,#6696a4,#315d6b)}
+.track{background:#e2ece8}.track b{background:linear-gradient(90deg,#91c4af,#287b63)}
+.donutWrap text:first-of-type{fill:#225f4e}.donutWrap{gap:8px}
+.storeSummary{display:flex;align-items:baseline;gap:7px;margin:2px 0 9px;color:var(--positive-deep)}.storeSummary strong{font-size:30px;line-height:1.05;letter-spacing:-1px}.storeSummary span{font-size:12px;color:var(--muted)}
+.storeBar{display:flex;gap:3px;height:23px;border-radius:7px;overflow:hidden;background:#e6edef;margin:7px 0 11px}.storeBar button{min-height:0;padding:0;border:0;border-radius:3px;min-width:6px}.storeBar button:hover,.storeBar button:focus-visible{filter:brightness(1.15);transform:none}
+.storeLegend{display:grid;gap:0}.storeLegend button{background:transparent;border:0;border-radius:8px;display:grid;grid-template-columns:10px 1fr auto;align-items:center;text-align:left;gap:8px;min-height:30px;padding:3px 5px;font-size:12px}.storeLegend button:hover{background:#e9f2f0}.storeLegend b{font-variant-numeric:tabular-nums}.chartNote{font-size:11px;color:var(--muted);margin:6px 4px 0}
+dialog{background:#f3f7f7;box-shadow:-20px 0 70px #102f4030}.drawerHead{background:#fff}.badge.open{background:#f6e4e7;color:#9c3544}.badge.occupied{background:#e4f2eb;color:#225f4e}
+.drawerFilters button[aria-pressed=true]{background:#174655;color:#fff}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline-color:#397c8d}
+.rankRow:hover,.donutLegend button:hover{background:#e3efeb}
+@media(min-width:1050px){.analytics{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.charts{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px}.rankCard{grid-column:1/-1}.charts article{min-width:0;justify-content:flex-start}.donutWrap{grid-template-columns:minmax(75px,1fr) minmax(90px,1fr);gap:6px}.donutWrap svg{max-height:145px}.donutLegend button{min-height:28px;font-size:11px;gap:5px;padding:3px 2px}.donutTotal{font-size:10px;margin:0 2px 4px}.donutTotal strong{font-size:15px}.rankRow{min-height:30px}.mapCard{display:flex;flex-direction:column}.mapCard #map{flex:1}.kpi{padding:12px 13px}.kpi strong{font-size:clamp(30px,3vw,42px)}}
+@media(min-width:1050px) and (max-height:760px){.charts article{padding:10px 12px}.donutWrap svg{max-height:115px}.storeSummary strong{font-size:25px}.storeBar{height:18px;margin:5px 0}.storeLegend button{min-height:25px}.rankRow{min-height:26px}.rankCard .heading{margin-bottom:3px}}
+@media(min-width:921px) and (max-width:1049px){.analytics{grid-template-columns:1fr 1.2fr}.charts{grid-template-rows:auto auto auto}.charts article{padding:10px 12px}.donutWrap svg{max-height:110px}.storeLegend{grid-template-columns:1fr 1fr}.rankRow{min-height:26px}.kpi{padding:10px}}
+@media(max-width:920px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.charts{grid-template-rows:auto}.donutWrap svg{max-height:150px}}
+@media(max-width:650px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.storeMetric{grid-column:1/-1}.kpi.storeMetric strong{display:inline-block;margin-right:10px}.kpi.storeMetric small{display:inline}.top .source{color:#e1eff1}.donutWrap{grid-template-columns:minmax(120px,1fr) 1fr}.storeSummary strong{font-size:29px}.storeLegend button{min-height:40px}}
