@@ -196,3 +196,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 @media(min-width:921px) and (max-width:1049px){.analytics{grid-template-columns:1fr 1.2fr}.charts{grid-template-rows:auto auto auto}.charts article{padding:10px 12px}.donutWrap svg{max-height:110px}.storeLegend{grid-template-columns:1fr 1fr}.rankRow{min-height:26px}.kpi{padding:10px}}
 @media(max-width:920px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.charts{grid-template-rows:auto}.donutWrap svg{max-height:150px}}
 @media(max-width:650px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.storeMetric{grid-column:1/-1}.kpi.storeMetric strong{display:inline-block;margin-right:10px}.kpi.storeMetric small{display:inline}.top .source{color:#e1eff1}.donutWrap{grid-template-columns:minmax(120px,1fr) 1fr}.storeSummary strong{font-size:29px}.storeLegend button{min-height:40px}}
+
+/* Compact global search, available without scrolling. */
+.top .headerSearch{position:relative;flex:1 1 260px;min-width:230px;max-width:430px;margin:0}
+.headerSearch .searchInput{display:flex;align-items:center;gap:8px;padding:3px 4px 3px 10px;border:1px solid #ffffff48;border-radius:13px;background:#ffffff17;color:#eaf6f7}
+.headerSearch input{flex:1;width:0;min-width:0;min-height:34px;padding:3px 0;border:none;background:transparent;color:#fff;font-size:13px;border-radius:4px}
+.headerSearch input::placeholder{color:#d1e4e8;opacity:1}
+.headerSearch #globalGo{min-height:34px;padding:5px 11px;background:#f2faf9;color:#174655;border-color:#ffffff80;border-radius:9px;font-size:12px}
+.headerSearch #globalGo:hover{background:#d9eeeb}
+.headerSearch #searchHint{position:absolute;left:4px;right:4px;top:calc(100% + 5px);color:#173d49;background:#f1faf9;border:1px solid #d4e7e5;border-radius:9px;padding:6px 9px;font-size:11px;box-shadow:0 5px 15px #173d4920;z-index:8}
+.headerSearch #searchHint:empty{display:none}
+.store .resultPromoter{grid-column:1;color:#28664f;font-weight:600;overflow-wrap:anywhere}
+@media(min-width:1250px){.top{gap:8px}.top .headerSearch{flex:1 1 230px;min-width:190px}.top .source{font-size:10px}}
+@media(max-width:1249px){.top .headerSearch{order:5;max-width:none;flex:1 0 100%}.top .source{margin-left:auto}}
+@media(min-width:921px) and (max-width:1249px){#map svg{height:clamp(190px,calc(100dvh - 335px),490px)}}
+@media(max-width:650px){.top .headerSearch{min-width:0;width:100%}.headerSearch input{font-size:13px}.headerSearch .searchInput{gap:6px}.headerSearch #globalGo{min-height:36px}}
