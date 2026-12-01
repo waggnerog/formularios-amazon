@@ -211,3 +211,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 @media(max-width:1249px){.top .headerSearch{order:5;max-width:none;flex:1 0 100%}.top .source{margin-left:auto}}
 @media(min-width:921px) and (max-width:1249px){#map svg{height:clamp(190px,calc(100dvh - 335px),490px)}}
 @media(max-width:650px){.top .headerSearch{min-width:0;width:100%}.headerSearch input{font-size:13px}.headerSearch .searchInput{gap:6px}.headerSearch #globalGo{min-height:36px}}
+
+/* Promoter card uses the same accessible interaction as the vacancy cards. */
+.kpi.people{cursor:pointer}.kpi.people:hover{background:linear-gradient(140deg,#d9eeee,#fff);transform:translateY(-2px);box-shadow:0 10px 22px #143b4918}.personRow small{grid-column:1}.personRow .badge{grid-row:1/4}.personRow b{overflow-wrap:anywhere}
