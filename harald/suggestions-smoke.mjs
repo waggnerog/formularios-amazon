@@ -9,3 +9,10 @@ for(const [visits,days,expected] of [
  [0,[],true],[0,[1],false],[null,[],false],['',[],false],['2',[1,3],false]
 ])assert.equal(validSelection({visits},days),expected,JSON.stringify({visits,days}));
 console.log('Sugestões: frequência exata, zero e seleções inválidas OK.');
+
+const adminBlock=source.slice(source.indexOf('const adminCollator'),source.indexOf('const isTestSuggestion'));
+const {adminSorted,adminMatches,collectAdminPages}=new Function(adminBlock+';return {adminSorted,adminMatches,collectAdminPages};')();
+const sample=[{id:3,promoter:"Zélia",submitted_at:"2026-12-01",stores:[]},{id:1,promoter:"Álvaro Costa",submitted_at:"2026-11-30",stores:[{name:"Atacadão São José",city:"Porto Alegre",uf:"RS",sector:"GH2-RS-022"}]},{id:2,promoter:"Álvaro Costa",submitted_at:"2026-12-02",stores:[]}];
+assert.deepEqual(adminSorted(sample,"",true).map(x=>x.id),[2,1,3]);assert.deepEqual(adminSorted(sample,"alvaro rs",true).map(x=>x.id),[1]);assert.deepEqual(adminSorted(sample,"atacadao sao jose",true).map(x=>x.id),[1]);assert.deepEqual(adminSorted(sample,"gh2rs022",true).map(x=>x.id),[1]);assert.deepEqual(adminSorted([{name:"Zélia",sectors:null},{name:"Álvaro Costa",sectors:"GH2-RS-022"}],"alvaro rs",false).map(x=>x.name),["Álvaro Costa"]);
+const first=Array.from({length:50},(_,i)=>({id:100-i}));const second=[{id:51},{id:50}];const calls=[];const all=await collectAdminPages(async before=>{calls.push(before);return before===undefined?first:second;});assert.equal(all.length,51);assert.deepEqual(calls,[undefined,51]);await assert.rejects(collectAdminPages(async()=>first));assert.equal(await collectAdminPages(async()=>first,()=>false),null);
+assert.ok(source.includes('input.addEventListener("input",event=>{if(!event.isComposing)apply();})'));assert.ok(source.includes('filter=input.value;clear.hidden=!filter;updateAdminList();'));console.log('Coordenação: ordenação A–Z, busca sem acentos e com termos combinados, paginação completa e proteção contra cursor repetido OK.');

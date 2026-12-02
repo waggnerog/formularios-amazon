@@ -53,7 +53,35 @@ const pendingPeriods = [
 ];
 let adminTab = "submissions";
 let filter = "";
-let hasNext = false;
+let adminRevision = 0;
+let adminLoading = false;
+let adminLoadError = "";
+const adminCollator = new Intl.Collator("pt-BR",{sensitivity:"base",numeric:true});
+const adminNormalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g," ").trim();
+function adminMatches(values, query) {
+  const tokens=adminNormalize(query).split(" ").filter(Boolean);
+  const fields=values.map(adminNormalize);
+  const words=new Set(fields.join(" ").split(" "));
+  return tokens.every(token => token.length<=2 ? words.has(token) : fields.some(field=>field.includes(token)) || (/\d/.test(token)&&fields.some(field=>field.replace(/ /g,"").includes(token))));
+}
+function adminSorted(items, query, isSubmission) {
+  return items.filter(item=>adminMatches(isSubmission?[item.promoter,...(item.stores||[]).flatMap(s=>[s.sector,s.uf,s.city,s.name,s.involves_name,s.code])]:[item.name,Array.isArray(item.sectors)?item.sectors.join(" "):item.sectors],query))
+    .sort((a,b)=>adminCollator.compare(isSubmission?a.promoter||"":a.name||"",isSubmission?b.promoter||"":b.name||"") || (isSubmission? (Date.parse(b.submitted_at)||0)-(Date.parse(a.submitted_at)||0) || String(a.id).localeCompare(String(b.id)):adminCollator.compare(String(a.sectors??""),String(b.sectors??""))));
+}
+async function collectAdminPages(fetchPage, isCurrent=()=>true) {
+  const all=[],ids=new Set();let before;
+  while(isCurrent()){
+    const page=await fetchPage(before);
+    if(!isCurrent())return null;
+    if(!Array.isArray(page))throw Error("Resposta inválida ao carregar sugestões.");
+    for(const item of page){if(item.id===null||item.id===undefined)throw Error("Sugestão sem identificação.");const key=String(item.id);if(!ids.has(key)){ids.add(key);all.push(item);}}
+    if(page.length<50)return all;
+    const next=page.at(-1)?.id;
+    if(next===undefined||next===null||String(next)===String(before))throw Error("Não foi possível concluir a leitura de todas as sugestões.");
+    before=next;
+  }
+  return null;
+}
 const isTestSuggestion = (item) => item.stores.some((store) => store.sector === "TESTE");
 const hasSuggestedDays = (item) => item.stores.some((store) => store.days.length);
 
@@ -283,100 +311,75 @@ function openReview() {
   }, $("#drawer-error"));
 }
 
-function renderAdmin() {
-  const visible = (adminTab === "history" ? history : submissions).filter((item) => {
-    const q = filter.toLocaleLowerCase("pt-BR").trim();
-    return !q || [item.promoter, ...item.stores.flatMap((s) => [s.sector, s.uf, s.city, s.name])].some((x) => String(x ?? "").toLocaleLowerCase("pt-BR").includes(q));
-  });
-  const pending = adminTab === "pending";
-  const q = filter.toLocaleLowerCase("pt-BR").trim();
-  const people = (pending ? pendingReport?.people ?? [] : roster)
-    .filter((person) => [person.name, person.sectors].some((x) => x.toLocaleLowerCase("pt-BR").includes(q)));
-  const empty = filter ? "Nenhum resultado." : pending
-    ? pendingReport
-      ? pendingReport.total ? "Todos os promotores com acesso responderam nesse período." : "Nenhum promotor com acesso ao formulário."
-      : "Carregando pendências…"
-    : adminTab === "submissions" ? "Nenhuma sugestão recebida." : adminTab === "history" ? "Nenhuma sugestão no histórico." : "Nenhum cadastro vinculado.";
-  const items = (adminTab === "submissions" || adminTab === "history") ? visible.map((item) => `<article class="store">
-    <div><h2>${esc(item.promoter)}</h2><p class="muted">${date(item.submitted_at)} · ${item.stores.length} loja(s) · ${esc([...new Set(item.stores.map((s) => s.sector))].join(", "))}</p>
-    ${adminTab === "history"
-      ? (item.deleted_at ? '<span class="tag deleted">Excluída</span>' : item.archived_at ? '<span class="tag archived">Arquivada</span>' : '<span class="tag good">Ativa</span>')
-      : item.read_at ? "" : '<span class="tag pending">Nova sugestão</span>'}</div>
-    <div class="actions"><button type="button" data-detail="${item.id}">Ver sugestão</button>
-    ${adminTab === "submissions" ? `<button type="button" class="danger-action" data-delete="${item.id}" aria-label="Excluir sugestão de ${esc(item.promoter)}">Excluir sugestão</button>` : ""}
-    ${hasSuggestedDays(item) && isTestSuggestion(item) ? `<button type="button" data-involves-test="${item.id}">Testar exportação XLSX</button>` : ""}
-    </div></article>`) : people.map((person) => `<article class="store">
-    <div><h2>${esc(person.name)}</h2><p class="muted">${esc(person.sectors)} · ${person.stores} loja(s)</p>${pending ? '<span class="tag pending">Aguardando envio</span>' : `<span class="tag">${esc(person.access)}</span>`}</div>
-    </article>`);
-  $("#header-action").innerHTML = '<a class="button quiet" href="../">Voltar ao Console</a>';
-  view.innerHTML = `<section class="flow">
-    <div class="heading"><h1>Sugestões de roteiro</h1><p class="muted">Disponibilidade de atendimento dos promotores horistas.</p></div>
-    <div class="actions"><button type="button" id="submissions" aria-pressed="${adminTab === "submissions"}" class="${adminTab === "submissions" ? "primary" : ""}">Recebidas</button>
-    <button type="button" id="pending" aria-pressed="${pending}" class="${pending ? "primary" : ""}">Quem ainda não respondeu</button>
-    <button type="button" id="people" aria-pressed="${adminTab === "people"}" class="${adminTab === "people" ? "primary" : ""}">Acesso dos promotores</button>
-    <button type="button" id="history" aria-pressed="${adminTab === "history"}" class="${adminTab === "history" ? "primary" : ""}">Histórico</button>
-    <button type="button" id="reload-admin">Atualizar</button>
-    ${adminTab === "people" ? '<button type="button" id="manage-access" class="primary">Corrigir ou desbloquear acesso</button>' : ""}
-    ${adminTab === "submissions" ? '<button type="button" id="export-involves" class="primary">Exportar para o Involves (XLSX)</button><button type="button" id="export" class="quiet">Relatório de disponibilidade (CSV)</button>' : ""}</div>
-    ${pending ? `<div class="panel flow">
-      <label class="field">Data do envio (horário de Brasília)
-        <select id="pending-period">${pendingPeriods.map(([key, label]) => `<option value="${key}" ${pendingPeriod === key ? "selected" : ""}>${label}</option>`).join("")}</select>
-      </label>
-      ${pendingReport ? `<div class="actions" role="status"><span class="tag pending">Pendentes: ${pendingReport.people.length}</span>
-        <span class="tag good">Responderam: ${pendingReport.responded}</span><span class="tag">Total com acesso: ${pendingReport.total}</span></div>` : ""}
-      <p class="muted">A lista mostra os promotores com lojas vinculadas e acesso ao formulário. A resposta conta depois que o promotor confirma o envio.</p>
-    </div>` : ""}
-    <label class="field">Buscar <input id="filter" type="search" value="${esc(filter)}" placeholder="${adminTab === "submissions" || adminTab === "history" ? "Promotor, posição, cidade, UF ou loja" : "Promotor ou posição"}"></label>
-    <div id="admin-list" class="stores">${items.join("") || `<p class="panel muted">${empty}</p>`}</div>
-    ${(adminTab === "submissions" || adminTab === "history") && hasNext ? '<button id="more" type="button">Carregar mais</button>' : ""}
-  </section>`;
-  for (const tab of ["submissions","pending","people","history"]) {
-    $("#" + tab).onclick = (event) => run(event.currentTarget, async () => {
-      adminTab = tab;
-      filter = "";
-      await refreshAdmin();
-    });
+function adminListData() {
+  const isSubmission=adminTab==="submissions"||adminTab==="history";
+  const source=isSubmission?(adminTab==="history"?history:submissions):(adminTab==="pending"?pendingReport?.people??[]:roster);
+  return {isSubmission,total:source.length,items:adminSorted(source,filter,isSubmission)};
+}
+function adminStatus(item) {
+  if(adminTab==="history")return item.deleted_at?'<span class="tag deleted">Excluída</span>':item.archived_at?'<span class="tag archived">Arquivada</span>':'<span class="tag good">Ativa</span>';
+  return item.read_at?'<span class="tag good">Recebida</span>':'<span class="tag pending">Nova sugestão</span>';
+}
+function adminRow(item,isSubmission) {
+  if(isSubmission){
+    const stores=item.stores||[],sectors=[...new Set(stores.map(s=>s.sector).filter(Boolean))],ufs=[...new Set(stores.map(s=>s.uf).filter(Boolean))].sort();
+    return `<article class="admin-row"><div class="admin-identity"><h2>${esc(item.promoter)}</h2><p>${esc(sectors.join(" · ")||"Posição não informada")}${ufs.length?" · "+esc(ufs.join(", ")):""}</p></div>
+    <div class="admin-meta"><b>${stores.length} loja(s)</b><span>${esc(date(item.submitted_at))}</span></div><div class="admin-status">${adminStatus(item)}</div>
+    <div class="admin-row-actions"><button type="button" class="view-route" data-detail="${esc(item.id)}">Ver sugestão <span aria-hidden="true">›</span></button>
+    ${adminTab==="submissions"?`<button type="button" class="danger-action" data-delete="${esc(item.id)}" aria-label="Excluir sugestão de ${esc(item.promoter)}">Excluir sugestão</button>`:""}
+    ${hasSuggestedDays(item)&&isTestSuggestion(item)?`<button type="button" data-involves-test="${esc(item.id)}">Testar exportação XLSX</button>`:""}</div></article>`;
   }
-  $("#reload-admin").onclick = (event) => run(event.currentTarget, refreshAdmin);
-  if ($("#manage-access")) $("#manage-access").onclick = openAccessManager;
-  const period = $("#pending-period");
-  if (period) period.onchange = () => run(period, async () => {
-    pendingPeriod = period.value;
-    pendingReport = null;
-    renderAdmin();
-    await refreshAdmin();
-  });
-  $("#filter").oninput = (event) => {
-    const input = event.currentTarget;
-    filter = input.value;
-    renderAdmin();
-    $("#filter").focus();
-
-  };
-  view.querySelectorAll("[data-detail]").forEach((button) => { button.onclick = () => openDetail(button.dataset.detail, button); });
-  view.querySelectorAll("[data-delete]").forEach((button) => { button.onclick = () => deleteSuggestion(button.dataset.delete, button); });
-  if ($("#more")) $("#more").onclick = (event) => run(event.currentTarget, () => adminTab === "history" ? loadHistory(history.at(-1).id) : loadSubmissions(submissions.at(-1).id));
-  if ($("#export")) $("#export").onclick = (event) => run(event.currentTarget, exportCsv);
-  view.querySelectorAll("[data-involves-test]").forEach((button) => {
-    button.onclick = () => showInvolvesExport(true);
-  });
-  const involvesButton = $("#export-involves");
-  if (involvesButton) involvesButton.onclick = () => showInvolvesExport();
+  return `<article class="admin-row admin-person"><div class="admin-identity"><h2>${esc(item.name)}</h2><p>${esc(item.sectors)}</p></div><div class="admin-meta"><b>${esc(item.stores)} loja(s)</b></div><div class="admin-status">${adminTab==="pending"?'<span class="tag pending">Aguardando envio</span>':`<span class="tag">${esc(item.access)}</span>`}</div></article>`;
 }
-
-async function loadSubmissions(before) {
-  const page = (await request("admin_list", before ? { before } : {})).submissions;
-  submissions = before ? submissions.concat(page) : page;
-  hasNext = page.length === 50;
-  renderAdmin();
+function updateAdminList() {
+  const list=$("#admin-list"),count=$("#admin-result-count");if(!list||!count)return;
+  if(adminLoading){count.textContent="Carregando registros…";list.innerHTML='<p class="admin-empty muted" role="status">Carregando a lista completa…</p>';return;}
+  if(adminLoadError){count.textContent="Consulta não concluída";list.innerHTML='<p class="admin-empty muted">Não foi possível carregar a lista completa. Use Atualizar para tentar novamente.</p>';return;}
+  const {isSubmission,total,items}=adminListData();
+  const unit=isSubmission?"sugestões":"promotores";
+  count.textContent=filter.trim()?items.length+" de "+total+" "+unit:total+" "+unit;
+  const empty=filter.trim()?"Nenhum resultado para essa busca.":adminTab==="pending"?(pendingReport?.total?"Todos os promotores com acesso responderam nesse período.":"Nenhum promotor com acesso ao formulário."):adminTab==="submissions"?"Nenhuma sugestão recebida.":adminTab==="history"?"Nenhuma sugestão no histórico.":"Nenhum cadastro vinculado.";
+  list.innerHTML=items.map(item=>adminRow(item,isSubmission)).join("")||`<p class="admin-empty muted">${empty}</p>`;
+  list.querySelectorAll("[data-detail]").forEach(button=>{button.onclick=()=>openDetail(button.dataset.detail,button);});
+  list.querySelectorAll("[data-delete]").forEach(button=>{button.onclick=()=>deleteSuggestion(button.dataset.delete,button);});
+  list.querySelectorAll("[data-involves-test]").forEach(button=>{button.onclick=()=>showInvolvesExport(true);});
 }
-
-async function loadHistory(before) {
-  const page = (await request("admin_history", before ? { before } : {})).submissions;
-  history = before ? history.concat(page) : page;
-  hasNext = page.length === 50;
-  renderAdmin();
+function renderAdmin() {
+  const pending=adminTab==="pending",isSubmission=adminTab==="submissions"||adminTab==="history";
+  $("#header-action").innerHTML='<a class="button quiet" href="../">Voltar ao Console</a>';
+  view.innerHTML=`<section class="admin-page flow">
+    <div class="admin-heading"><div><p class="admin-kicker">COORDENAÇÃO · HARALD</p><h1>Sugestões de roteiro</h1><p class="muted">Disponibilidade de atendimento dos promotores horistas.</p></div><button type="button" id="reload-admin" class="admin-reload"><span aria-hidden="true">↻</span> Atualizar</button></div>
+    <div class="admin-toolbar"><div class="admin-tabs" aria-label="Exibições">
+    <button type="button" id="submissions" aria-pressed="${adminTab==="submissions"}">Recebidas</button>
+    <button type="button" id="pending" aria-pressed="${pending}">Quem ainda não respondeu</button>
+    <button type="button" id="people" aria-pressed="${adminTab==="people"}">Acesso dos promotores</button>
+    <button type="button" id="history" aria-pressed="${adminTab==="history"}">Histórico</button></div>
+    <div class="admin-tools">
+    ${adminTab==="people"?'<button type="button" id="manage-access" class="primary">Corrigir ou desbloquear acesso</button>':""}
+    ${adminTab==="submissions"?'<button type="button" id="export-involves" class="primary">Exportar Involves (XLSX)</button><button type="button" id="export" class="quiet">Relatório (CSV)</button>':""}</div></div>
+    ${pending?`<div class="panel admin-period"><label class="field">Data do envio (horário de Brasília)<select id="pending-period">${pendingPeriods.map(([key,label])=>`<option value="${key}" ${pendingPeriod===key?"selected":""}>${label}</option>`).join("")}</select></label>
+    ${pendingReport?`<div class="actions" role="status"><span class="tag pending">Pendentes: ${pendingReport.people.length}</span><span class="tag good">Responderam: ${pendingReport.responded}</span><span class="tag">Total com acesso: ${pendingReport.total}</span></div>`:""}
+    <p class="muted">A lista mostra os promotores com lojas vinculadas e acesso ao formulário. A resposta conta após a confirmação do envio.</p></div>`:""}
+    <div class="admin-searchbar"><div class="admin-search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="filter" type="search" aria-label="Buscar na lista de sugestões" autocomplete="off" value="${esc(filter)}" placeholder="${isSubmission?"Buscar promotor, posição, cidade, UF ou loja…":"Buscar promotor ou posição…"}"><button type="button" id="clear-filter" ${filter?"":"hidden"} aria-label="Limpar busca">×</button></div><div class="admin-list-info"><span id="admin-result-count" role="status" aria-live="polite"></span><span class="admin-sort">A–Z · Promotor</span></div></div>
+    <div class="admin-table"><div class="admin-columns ${isSubmission?"":"admin-person"}" aria-hidden="true"><span>Promotor / posição</span><span>${isSubmission?"Lojas / envio":"Lojas"}</span><span>Situação</span>${isSubmission?"<span>Ações</span>":""}</div><div id="admin-list" class="admin-list"></div></div>
+  </section>`;
+  for(const tab of ["submissions","pending","people","history"]){$("#"+tab).onclick=event=>run(event.currentTarget,async()=>{adminTab=tab;filter="";await refreshAdmin();});}
+  $("#reload-admin").onclick=event=>run(event.currentTarget,refreshAdmin);
+  if($("#manage-access"))$("#manage-access").onclick=openAccessManager;
+  const period=$("#pending-period");
+  if(period)period.onchange=()=>run(period,async()=>{pendingPeriod=period.value;pendingReport=null;await refreshAdmin();});
+  const input=$("#filter"),clear=$("#clear-filter");
+  const apply=()=>{filter=input.value;clear.hidden=!filter;updateAdminList();};
+  input.addEventListener("input",event=>{if(!event.isComposing)apply();});
+  input.addEventListener("compositionend",apply);
+  input.addEventListener("search",apply);
+  clear.onclick=()=>{input.value="";apply();input.focus();};
+  if($("#export"))$("#export").onclick=event=>run(event.currentTarget,exportCsv);
+  if($("#export-involves"))$("#export-involves").onclick=()=>showInvolvesExport();
+  updateAdminList();
 }
+async function loadSubmissions(){await refreshAdmin();}
+async function loadHistory(){await refreshAdmin();}
 
 async function deleteSuggestion(id, button) {
   const item = submissions.find((entry) => String(entry.id) === id);
@@ -390,18 +393,26 @@ async function deleteSuggestion(id, button) {
 }
 
 async function refreshAdmin() {
-  if (adminTab === "submissions") await loadSubmissions();
-  else if (adminTab === "history") await loadHistory();
-  else if (adminTab === "pending") {
-    const period = pendingPeriod;
-    const report = await request("admin_pending", { period });
-    if (adminTab === "pending" && period === pendingPeriod) {
-      pendingReport = report;
-      renderAdmin();
+  const revision=++adminRevision,tab=adminTab,period=pendingPeriod;
+  const current=()=>revision===adminRevision&&tab===adminTab&&(tab!=="pending"||period===pendingPeriod);
+  adminLoading=true;adminLoadError="";if(tab==="pending")pendingReport=null;renderAdmin();
+  try{
+    if(tab==="submissions"||tab==="history"){
+      const items=await collectAdminPages(async before=>(await request(tab==="history"?"admin_history":"admin_list",before?{before}:{})).submissions,current);
+      if(!current()||items===null)return;
+      if(tab==="history")history=items;else submissions=items;
+    }else if(tab==="pending"){
+      const report=await request("admin_pending",{period});if(!current())return;pendingReport=report;
+    }else{
+      const report=await request("admin_people");if(!current())return;roster=report.people;
     }
-  } else {
-    roster = (await request("admin_people")).people;
-    renderAdmin();
+  }catch(error){if(!current())return;adminLoadError=error.message;throw error;}
+  finally{
+    if(current()){
+      adminLoading=false;
+      if(tab==="pending"){const input=$("#filter"),focused=document.activeElement===input,pos=input?.selectionStart;renderAdmin();if(focused){$("#filter").focus({preventScroll:true});try{$("#filter").setSelectionRange(pos,pos);}catch{}}}
+      else updateAdminList();
+    }
   }
 }
 
@@ -415,7 +426,7 @@ function openDetail(id, button) {
   if (adminTab === "submissions" && !item.read_at) run(button, async () => {
     await request("admin_read", { id });
     item.read_at = new Date().toISOString();
-    button.closest("article").querySelector(".tag")?.remove();
+    if(button.isConnected){const tag=button.closest("article")?.querySelector(".tag");if(tag){tag.className="tag good";tag.textContent="Recebida";}}
   }, $("#drawer-error"));
 }
 
@@ -522,7 +533,7 @@ async function exportCsv() {
 }
 
 if (modeAdmin) {
-  renderAdmin();
+  document.body.classList.add("coord-mode");
   refreshAdmin().catch((error) => notice(error.message, true));
 } else if (sessionStorage.getItem(fieldSession)) {
   refreshField().catch((error) => { renderLogin(); notice(error.message, true); });
