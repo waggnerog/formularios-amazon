@@ -214,3 +214,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 
 /* Promoter card uses the same accessible interaction as the vacancy cards. */
 .kpi.people{cursor:pointer}.kpi.people:hover{background:linear-gradient(140deg,#d9eeee,#fff);transform:translateY(-2px);box-shadow:0 10px 22px #143b4918}.personRow small{grid-column:1}.personRow .badge{grid-row:1/4}.personRow b{overflow-wrap:anywhere}
+
+/* Address and official weekly frequency are readable directly in every store list. */
+.store:has(.storeAddress){grid-template-columns:minmax(0,1fr) auto;align-items:start;row-gap:4px;padding:13px 14px}.store:has(.storeAddress)>b,.store:has(.storeAddress)>small{grid-column:1;overflow-wrap:anywhere}.store:has(.storeAddress)>.badge{grid-column:2;grid-row:1/5;align-self:center}.store .storeAddress{color:var(--muted);line-height:1.4}.store .storeFrequency{color:var(--ink);font-weight:650;line-height:1.4}.storeAddress span,.storeFrequency span{color:#497985;margin-right:3px}@media(max-width:420px){.store:has(.storeAddress){padding:11px;column-gap:6px}.store:has(.storeAddress)>.badge{font-size:10px;padding:4px 6px}.store .storeAddress,.store .storeFrequency{font-size:12px}}
