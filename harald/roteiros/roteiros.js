@@ -327,6 +327,7 @@ function adminRow(item,isSubmission) {
     <div class="admin-meta"><b>${stores.length} loja(s)</b><span>${esc(date(item.submitted_at))}</span></div><div class="admin-status">${adminStatus(item)}</div>
     <div class="admin-row-actions"><button type="button" class="view-route" data-detail="${esc(item.id)}">Ver sugestão <span aria-hidden="true">›</span></button>
     ${adminTab==="submissions"?`<button type="button" class="danger-action" data-delete="${esc(item.id)}" aria-label="Excluir sugestão de ${esc(item.promoter)}">Excluir sugestão</button>`:""}
+    ${adminTab==="submissions"&&hasSuggestedDays(item)&&!isTestSuggestion(item)?`<button type="button" class="view-route" data-involves-one="${esc(item.id)}" aria-label="Baixar template Involves de ${esc(item.promoter)}">Baixar template (XLSX)</button>`:""}
     ${hasSuggestedDays(item)&&isTestSuggestion(item)?`<button type="button" data-involves-test="${esc(item.id)}">Testar exportação XLSX</button>`:""}</div></article>`;
   }
   return `<article class="admin-row admin-person"><div class="admin-identity"><h2>${esc(item.name)}</h2><p>${esc(item.sectors)}</p></div><div class="admin-meta"><b>${esc(item.stores)} loja(s)</b></div><div class="admin-status">${adminTab==="pending"?'<span class="tag pending">Aguardando envio</span>':`<span class="tag">${esc(item.access)}</span>`}</div></article>`;
@@ -342,6 +343,7 @@ function updateAdminList() {
   list.innerHTML=items.map(item=>adminRow(item,isSubmission)).join("")||`<p class="admin-empty muted">${empty}</p>`;
   list.querySelectorAll("[data-detail]").forEach(button=>{button.onclick=()=>openDetail(button.dataset.detail,button);});
   list.querySelectorAll("[data-delete]").forEach(button=>{button.onclick=()=>deleteSuggestion(button.dataset.delete,button);});
+  list.querySelectorAll("[data-involves-one]").forEach(button=>{button.onclick=()=>run(button,()=>exportIndividualInvolves(button.dataset.involvesOne));});
   list.querySelectorAll("[data-involves-test]").forEach(button=>{button.onclick=()=>showInvolvesExport(true);});
 }
 function renderAdmin() {
@@ -454,7 +456,7 @@ async function loadInvolves() {
   const files = [
     ["fflate", "vendor/fflate-0.8.2.js"],
     ["haraldInvolvesTemplate", "involves-template.js"],
-    ["haraldInvolves", "involves.js?v=5"],
+    ["haraldInvolves", "involves.js?v=6"],
   ];
   await Promise.all(files.filter(([global]) => !window[global]).map(([, src]) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
@@ -467,6 +469,16 @@ async function loadInvolves() {
     document.head.append(script);
   })));
   return window.haraldInvolves;
+}
+
+async function exportIndividualInvolves(id) {
+  const item = submissions.find((entry) => String(entry.id) === String(id));
+  if (!item || adminTab !== "submissions" || isTestSuggestion(item)) throw Error("Selecione uma sugestão ativa de um promotor.");
+  const exporter = await loadInvolves();
+  const rows = exporter.buildRows([item]);
+  if (!rows.length) throw Error("Esta sugestão não possui dias disponíveis para exportar.");
+  exporter.download(rows, false, item.promoter);
+  notice("Template individual de " + item.promoter + " gerado para o Involves.");
 }
 
 function showInvolvesExport(test = false) {

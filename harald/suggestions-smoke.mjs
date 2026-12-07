@@ -16,3 +16,18 @@ const sample=[{id:3,promoter:"Zélia",submitted_at:"2026-12-01",stores:[]},{id:1
 assert.deepEqual(adminSorted(sample,"",true).map(x=>x.id),[2,1,3]);assert.deepEqual(adminSorted(sample,"alvaro rs",true).map(x=>x.id),[1]);assert.deepEqual(adminSorted(sample,"atacadao sao jose",true).map(x=>x.id),[1]);assert.deepEqual(adminSorted(sample,"gh2rs022",true).map(x=>x.id),[1]);assert.deepEqual(adminSorted([{name:"Zélia",sectors:null},{name:"Álvaro Costa",sectors:"GH2-RS-022"}],"alvaro rs",false).map(x=>x.name),["Álvaro Costa"]);
 const first=Array.from({length:50},(_,i)=>({id:100-i}));const second=[{id:51},{id:50}];const calls=[];const all=await collectAdminPages(async before=>{calls.push(before);return before===undefined?first:second;});assert.equal(all.length,51);assert.deepEqual(calls,[undefined,51]);await assert.rejects(collectAdminPages(async()=>first));assert.equal(await collectAdminPages(async()=>first,()=>false),null);
 assert.ok(source.includes('input.addEventListener("input",event=>{if(!event.isComposing)apply();})'));assert.ok(source.includes('filter=input.value;clear.hidden=!filter;updateAdminList();'));console.log('Coordenação: ordenação A–Z, busca sem acentos e com termos combinados, paginação completa e proteção contra cursor repetido OK.');
+
+// Exportação individual deve usar apenas a sugestão selecionada, sem afetar a exportação geral.
+const exportSource=readFileSync('harald/roteiros/involves.js','utf8');
+const windowStub={};
+new Function('window',exportSource)(windowStub);
+const exporter=windowStub.haraldInvolves;
+const fixture=[{id:1,promoter:"Promotor A",stores:[{name:"Loja A",days:[1,3]},{name:"Loja B",days:[2]}]},{id:2,promoter:"Promotor B",stores:[{name:"Loja C",days:[4]}]}];
+const calls=[];
+const individualBlock=source.slice(source.indexOf('async function exportIndividualInvolves('),source.indexOf('function showInvolvesExport('));
+const individual=new Function('submissions','adminTab','isTestSuggestion','loadInvolves','notice',individualBlock+';return exportIndividualInvolves;')(fixture,'submissions',()=>false,async()=>({...exporter,download:(...args)=>calls.push(args)}),()=>{});
+await individual('2');
+assert.equal(calls.length,1);assert.equal(calls[0][2],'Promotor B');assert.equal(calls[0][0].length,1);assert.equal(calls[0][0][0][0],'Promotor B');assert.equal(calls[0][0][0][6],'Loja C');assert.equal(calls[0][0][0].length,28);
+assert.equal(exporter.buildRows(fixture).length,3);assert.ok(exporter.buildRows(fixture).some(r=>r[0]==='Promotor A'));
+await assert.rejects(individual('999'));
+console.log('Involves: exportação individual isolada, 28 colunas e exportação coletiva preservadas.');

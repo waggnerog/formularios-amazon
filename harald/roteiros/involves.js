@@ -83,10 +83,12 @@ window.haraldInvolves = (() => {
     return zip.zipSync(files);
   }
 
-  function download(rows, test = false) {
+  function download(rows, test = false, promoter = "") {
     const bytes = makeXlsx(rows, window.haraldInvolvesTemplate, window.fflate);
     const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-    const link = Object.assign(document.createElement("a"), { href: url, download: (test ? "TESTE_" : "") + "import_roteiros_relatorio.xlsx" });
+    const slug = String(promoter || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 100);
+    const fileName = (test ? "TESTE_" : "") + "import_roteiros_relatorio" + (slug ? "_" + slug : "") + ".xlsx";
+    const link = Object.assign(document.createElement("a"), { href: url, download: fileName });
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
