@@ -114,7 +114,7 @@ async function request(action, data = {}, rpc = "harald_route_suggestions") {
   }
   let res;
   try {
-    res = await fetch(endpoint.replace(/[^/]+$/, rpc), { method: "POST", headers, body: JSON.stringify({ action, data: body }) });
+    res = await fetch(endpoint.replace(/[^/]+$/, rpc), { method: "POST", headers, body: JSON.stringify(rpc === "harald_dashboard" ? { action, payload: body } : { action, data: body }) });
   } catch {
     throw Error("Falha de conexão. Tente novamente.");
   }
@@ -456,7 +456,7 @@ async function loadInvolves() {
   const files = [
     ["fflate", "vendor/fflate-0.8.2.js"],
     ["haraldInvolvesTemplate", "involves-template.js"],
-    ["haraldInvolves", "involves.js?v=6"],
+    ["haraldInvolves", "involves.js?v=7"],
   ];
   await Promise.all(files.filter(([global]) => !window[global]).map(([, src]) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
@@ -471,14 +471,62 @@ async function loadInvolves() {
   return window.haraldInvolves;
 }
 
+// Resolve official PDV names using the authenticated, current consolidated attendance source.
+function resolveInvolvesItems(items, catalog, environment) {
+  const normalized = (v) => String(v ?? "").trim().normalize("NFC").toLocaleUpperCase("pt-BR").replace(/\s+/g," ");
+  const index = new Map();
+  const key = (sector, name) => normalized(sector)+"|"+normalized(name);
+  for (const row of catalog) {
+    if (row.model !== "HORISTA") continue;
+    const k = key(row.sector,row.store);
+    const group = index.get(k) || [];
+    group.push(row); index.set(k,group);
+  }
+  const errors = [], results = [];
+  for (const item of items) {
+    const stores = [];
+    for (const store of item.stores || []) {
+      if (!store.days?.length) continue;
+      const group = index.get(key(store.sector,store.name)) || [];
+      const matches = group.filter(row => normalized(row.promoter) === normalized(item.promoter) && row.status === "ATIVO");
+      if (matches.length !== 1) { errors.push(item.promoter+" · "+store.name+" (vínculo ausente ou ambíguo)"); continue; }
+      const row = matches[0], visits = Number(row.visits);
+      if (!Number.isInteger(visits) || visits < 1) { errors.push(item.promoter+" · "+store.name+" (frequência inválida)"); continue; }
+      const env = visits === 1 ? "Sazonal" : "Padrão";
+      if (environment && env !== environment) continue;
+      const name = String(row.involves_name ?? "").trim();
+      if (!name || !String(row.code ?? "").trim() || normalized(name) === normalized("NÃO CADASTRADO") || !name.startsWith(String(row.code).trim()+" - ")) {errors.push(item.promoter+" · "+store.name+" (PDV oficial não identificado)");continue;}
+      if (store.days.length !== visits || new Set(store.days).size !== visits || store.days.some(day=>!Number.isInteger(day)||day<1||day>7)) {errors.push(item.promoter+" · "+store.name+" (dias divergentes da frequência atual)");continue;}
+      stores.push({...store,name,environment:env});
+    }
+    if (stores.length) results.push({...item,stores});
+  }
+  if (errors.length) throw Error("Exportação bloqueada para evitar erros: "+errors.slice(0,8).join("; ")+(errors.length>8?" e mais "+(errors.length-8)+" pendência(s).":""));
+  return results;
+}
+async function currentInvolvesCatalog() {
+  const result = await request("data", {}, "harald_dashboard");
+  if (!result.admin || !Array.isArray(result.rows)) throw Error("Não foi possível confirmar os PDVs oficiais com a base consolidada.");
+  return result.rows;
+}
+
 async function exportIndividualInvolves(id) {
   const item = submissions.find((entry) => String(entry.id) === String(id));
   if (!item || adminTab !== "submissions" || isTestSuggestion(item)) throw Error("Selecione uma sugestão ativa de um promotor.");
   const exporter = await loadInvolves();
-  const rows = exporter.buildRows([item]);
-  if (!rows.length) throw Error("Esta sugestão não possui dias disponíveis para exportar.");
-  exporter.download(rows, false, item.promoter);
-  notice("Template individual de " + item.promoter + " gerado para o Involves.");
+  const catalog = await currentInvolvesCatalog();
+  const resolved = resolveInvolvesItems([item], catalog);
+  const environments = [...new Set(resolved.flatMap(x=>x.stores.map(s=>s.environment)))];
+  if (!environments.length) throw Error("Esta sugestão não possui dias disponíveis para exportar.");
+  const save = (env) => {
+    const rows=exporter.buildRows(resolveInvolvesItems([item],catalog,env));
+    if (!rows.length) throw Error("Nenhuma loja para este ambiente.");
+    exporter.download(rows,false,item.promoter,env);
+    notice("Template individual de "+item.promoter+" · "+env+" gerado para o Involves.");
+  };
+  if (environments.length===1) {save(environments[0]);return;}
+  showDrawer("Selecione o ambiente",`<p>${esc(item.promoter)} possui lojas nos dois ambientes. Baixe um arquivo de cada vez.</p><div class="actions">${environments.map(env=>`<button type="button" data-ind-env="${esc(env)}">Baixar ${esc(env)} (XLSX)</button>`).join("")}</div>`);
+  drawer.querySelectorAll("[data-ind-env]").forEach(button=>{button.onclick=()=>run(button,async()=>save(button.dataset.indEnv),$("#drawer-error"));});
 }
 
 function showInvolvesExport(test = false) {
@@ -489,7 +537,8 @@ function showInvolvesExport(test = false) {
         <select name="period"><option value="today">Hoje</option><option value="yesterday">Ontem</option>
         <option value="week">Esta semana</option><option value="month">Este mês</option></select>
       </label>
-      <p class="muted">O arquivo usa a última sugestão de cada promotor no período. Os dias marcados saem como visitas semanais, com ordem preenchida automaticamente.</p>
+      ${test ? "" : '<label class="field">Ambiente do Involves<select name="environment" required><option value="">Selecione o ambiente</option><option value="Padrão">Padrão — 2 ou mais visitas por loja</option><option value="Sazonal">Sazonal — 1 visita por loja</option></select></label>'}
+      <p class="muted">O arquivo usa a última sugestão de cada promotor no período, com os nomes oficiais dos PDVs. Os dias marcados saem como visitas semanais, com ordem preenchida automaticamente.</p>
       <button class="primary" type="submit">Baixar XLSX do Involves</button>
     </form>`);
   const form = $("#involves-form");
@@ -509,9 +558,14 @@ function showInvolvesExport(test = false) {
         }
         before = page.length === 50 && exporter.dayKey(page.at(-1).submitted_at) >= start ? page.at(-1).id : null;
       } while (before);
-      const rows = exporter.buildRows(items);
-      if (!rows.length) throw Error("Nenhuma sugestão com dias disponíveis nesse período.");
-      exporter.download(rows, test);
+      const environment = test ? "" : new FormData(form).get("environment");
+      if (!test && !environment) throw Error("Selecione o ambiente.");
+      // Deduplicate before resolving/filtering: never fall back to an older suggestion.
+      const latest = new Map();
+      for (const item of items) {const name=String(item.promoter??"").trim().toLocaleLowerCase("pt-BR");if(!latest.has(name))latest.set(name,item);}
+      const rows = exporter.buildRows(test ? items : resolveInvolvesItems([...latest.values()], await currentInvolvesCatalog(), environment));
+      if (!rows.length) throw Error("Nenhuma sugestão com dias disponíveis nesse período e ambiente.");
+      exporter.download(rows, test, "", environment);
       if (drawer.contains(form) && drawer.open) drawer.close();
       notice(test ? "Planilha de teste gerada com as colunas do Involves." : "Planilha gerada. No Involves, importe pela opção Relatórios.");
     }, $("#drawer-error"));
