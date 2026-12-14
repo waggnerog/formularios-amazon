@@ -84,6 +84,13 @@ async function collectAdminPages(fetchPage, isCurrent=()=>true) {
 }
 const isTestSuggestion = (item) => item.stores.some((store) => store.sector === "TESTE");
 const hasSuggestedDays = (item) => item.stores.some((store) => store.days.length);
+const canExportLatest = (item) => item.current_access === true && !isTestSuggestion(item);
+async function latestSuggestions() {
+  const items = await collectAdminPages(async before =>
+    (await request("admin_latest", before ? {before} : {})).submissions);
+  if (!Array.isArray(items)) throw Error("Não foi possível carregar as últimas sugestões.");
+  return items;
+}
 
 function notice(message = "", error = false) {
   const element = $("#notice");
@@ -318,6 +325,8 @@ function adminListData() {
 }
 function adminStatus(item) {
   if(adminTab==="history")return item.deleted_at?'<span class="tag deleted">Excluída</span>':item.archived_at?'<span class="tag archived">Arquivada</span>':'<span class="tag good">Ativa</span>';
+  if (!item.current_access && !isTestSuggestion(item)) return '<span class="tag archived">Sem vínculo atual</span>';
+  if (item.archived_at) return '<span class="tag archived">Última sugestão arquivada</span>';
   return item.read_at?'<span class="tag good">Recebida</span>':'<span class="tag pending">Nova sugestão</span>';
 }
 function adminRow(item,isSubmission) {
@@ -326,8 +335,8 @@ function adminRow(item,isSubmission) {
     return `<article class="admin-row"><div class="admin-identity"><h2>${esc(item.promoter)}</h2><p>${esc(sectors.join(" · ")||"Posição não informada")}${ufs.length?" · "+esc(ufs.join(", ")):""}</p></div>
     <div class="admin-meta"><b>${stores.length} loja(s)</b><span>${esc(date(item.submitted_at))}</span></div><div class="admin-status">${adminStatus(item)}</div>
     <div class="admin-row-actions"><button type="button" class="view-route" data-detail="${esc(item.id)}">Ver sugestão <span aria-hidden="true">›</span></button>
-    ${adminTab==="submissions"?`<button type="button" class="danger-action" data-delete="${esc(item.id)}" aria-label="Excluir sugestão de ${esc(item.promoter)}">Excluir sugestão</button>`:""}
-    ${adminTab==="submissions"&&hasSuggestedDays(item)&&!isTestSuggestion(item)?`<button type="button" class="view-route" data-involves-one="${esc(item.id)}" aria-label="Baixar template Involves de ${esc(item.promoter)}">Baixar template (XLSX)</button>`:""}
+    ${adminTab==="submissions"&&!item.archived_at?`<button type="button" class="danger-action" data-delete="${esc(item.id)}" aria-label="Excluir sugestão de ${esc(item.promoter)}">Excluir sugestão</button>`:""}
+    ${adminTab==="submissions"&&hasSuggestedDays(item)&&canExportLatest(item)?`<button type="button" class="view-route" data-involves-one="${esc(item.id)}" aria-label="Baixar template Involves de ${esc(item.promoter)}">Baixar última (XLSX)</button>`:""}
     ${hasSuggestedDays(item)&&isTestSuggestion(item)?`<button type="button" data-involves-test="${esc(item.id)}">Testar exportação XLSX</button>`:""}</div></article>`;
   }
   return `<article class="admin-row admin-person"><div class="admin-identity"><h2>${esc(item.name)}</h2><p>${esc(item.sectors)}</p></div><div class="admin-meta"><b>${esc(item.stores)} loja(s)</b></div><div class="admin-status">${adminTab==="pending"?'<span class="tag pending">Aguardando envio</span>':`<span class="tag">${esc(item.access)}</span>`}</div></article>`;
@@ -350,9 +359,9 @@ function renderAdmin() {
   const pending=adminTab==="pending",isSubmission=adminTab==="submissions"||adminTab==="history";
   $("#header-action").innerHTML='<a class="button quiet" href="../">Voltar ao Console</a>';
   view.innerHTML=`<section class="admin-page flow">
-    <div class="admin-heading"><div><p class="admin-kicker">COORDENAÇÃO · HARALD</p><h1>Sugestões de roteiro</h1><p class="muted">Disponibilidade de atendimento dos promotores horistas.</p></div><button type="button" id="reload-admin" class="admin-reload"><span aria-hidden="true">↻</span> Atualizar</button></div>
+    <div class="admin-heading"><div><p class="admin-kicker">COORDENAÇÃO · HARALD</p><h1>Sugestões de roteiro</h1><p class="muted">Uma última sugestão por promotor. Versões anteriores permanecem no Histórico.</p></div><button type="button" id="reload-admin" class="admin-reload"><span aria-hidden="true">↻</span> Atualizar</button></div>
     <div class="admin-toolbar"><div class="admin-tabs" aria-label="Exibições">
-    <button type="button" id="submissions" aria-pressed="${adminTab==="submissions"}">Recebidas</button>
+    <button type="button" id="submissions" aria-pressed="${adminTab==="submissions"}">Últimas sugestões</button>
     <button type="button" id="pending" aria-pressed="${pending}">Quem ainda não respondeu</button>
     <button type="button" id="people" aria-pressed="${adminTab==="people"}">Acesso dos promotores</button>
     <button type="button" id="history" aria-pressed="${adminTab==="history"}">Histórico</button></div>
@@ -400,7 +409,7 @@ async function refreshAdmin() {
   adminLoading=true;adminLoadError="";if(tab==="pending")pendingReport=null;renderAdmin();
   try{
     if(tab==="submissions"||tab==="history"){
-      const items=await collectAdminPages(async before=>(await request(tab==="history"?"admin_history":"admin_list",before?{before}:{})).submissions,current);
+      const items=await collectAdminPages(async before=>(await request(tab==="history"?"admin_history":"admin_latest",before?{before}:{})).submissions,current);
       if(!current()||items===null)return;
       if(tab==="history")history=items;else submissions=items;
     }else if(tab==="pending"){
@@ -425,7 +434,7 @@ function openDetail(id, button) {
     : item.archived_at ? ` · Arquivada em <strong>${date(item.archived_at)}</strong>` : "";
   showDrawer(item.promoter, `<p class="schedule-context">Enviado em <strong>${date(item.submitted_at)}</strong>${status} · Dias escolhidos pelo promotor.</p>
     ${weeklySummary(item.stores)}`, true);
-  if (adminTab === "submissions" && !item.read_at) run(button, async () => {
+  if (adminTab === "submissions" && !item.archived_at && !item.read_at) run(button, async () => {
     await request("admin_read", { id });
     item.read_at = new Date().toISOString();
     if(button.isConnected){const tag=button.closest("article")?.querySelector(".tag");if(tag){tag.className="tag good";tag.textContent="Recebida";}}
@@ -511,8 +520,11 @@ async function currentInvolvesCatalog() {
 }
 
 async function exportIndividualInvolves(id) {
-  const item = submissions.find((entry) => String(entry.id) === String(id));
-  if (!item || adminTab !== "submissions" || isTestSuggestion(item)) throw Error("Selecione uma sugestão ativa de um promotor.");
+  if (adminTab !== "submissions") throw Error("Selecione um promotor na lista de últimas sugestões.");
+  // Refresh by the selected submission's internal CPF, including a newer response sent after loading the list.
+  const {submissions: latest} = await request("admin_latest", {id:String(id)});
+  const item = latest?.[0];
+  if (!item || !canExportLatest(item)) throw Error("Este promotor não possui uma sugestão exportável com vínculo atual.");
   const exporter = await loadInvolves();
   const catalog = await currentInvolvesCatalog();
   const resolved = resolveInvolvesItems([item], catalog);
@@ -533,38 +545,23 @@ function showInvolvesExport(test = false) {
   showDrawer(test ? "Testar exportação Involves" : "Exportar para o Involves", `
     <form id="involves-form" class="flow">
       ${test ? '<p class="tag pending">Arquivo com sugestões do perfil de teste.</p>' : ""}
-      <label class="field">Data do envio (horário de Brasília)
-        <select name="period"><option value="today">Hoje</option><option value="yesterday">Ontem</option>
-        <option value="week">Esta semana</option><option value="month">Este mês</option></select>
-      </label>
+      <p class="tag good">Última sugestão de cada promotor · todo o histórico</p>
       ${test ? "" : '<label class="field">Ambiente do Involves<select name="environment" required><option value="">Selecione o ambiente</option><option value="Padrão">Padrão — 2 ou mais visitas por loja</option><option value="Sazonal">Sazonal — 1 visita por loja</option></select></label>'}
-      <p class="muted">O arquivo usa a última sugestão de cada promotor no período, com os nomes oficiais dos PDVs. Os dias marcados saem como visitas semanais, com ordem preenchida automaticamente.</p>
+      <p class="muted">Sem filtro de data. Uma resposta por promotor, inclusive de semanas anteriores quando for a mais recente. Versões anteriores ficam no Histórico. A exportação operacional inclui apenas promotores com vínculo atual e continua validando os PDVs e a frequência.</p>
       <button class="primary" type="submit">Baixar XLSX do Involves</button>
     </form>`);
   const form = $("#involves-form");
   form.onsubmit = (event) => {
     event.preventDefault();
     run(event.submitter, async () => {
-      const period = new FormData(form).get("period");
       const exporter = await loadInvolves();
-      const [start, end] = exporter.dateRange(period);
-      const items = [];
-      let before;
-      do {
-        const { submissions: page } = await request("admin_list", before ? { before } : {});
-        for (const item of page) {
-          const day = exporter.dayKey(item.submitted_at);
-          if (day >= start && day <= end && isTestSuggestion(item) === test) items.push(item);
-        }
-        before = page.length === 50 && exporter.dayKey(page.at(-1).submitted_at) >= start ? page.at(-1).id : null;
-      } while (before);
+      const latest = await latestSuggestions();
+      const items = latest.filter(item => test ? isTestSuggestion(item) : canExportLatest(item));
       const environment = test ? "" : new FormData(form).get("environment");
       if (!test && !environment) throw Error("Selecione o ambiente.");
-      // Deduplicate before resolving/filtering: never fall back to an older suggestion.
-      const latest = new Map();
-      for (const item of items) {const name=String(item.promoter??"").trim().toLocaleLowerCase("pt-BR");if(!latest.has(name))latest.set(name,item);}
-      const rows = exporter.buildRows(test ? items : resolveInvolvesItems([...latest.values()], await currentInvolvesCatalog(), environment));
-      if (!rows.length) throw Error("Nenhuma sugestão com dias disponíveis nesse período e ambiente.");
+      // The server already selected the latest submission per CPF, before environment filtering.
+      const rows = exporter.buildRows(test ? items : resolveInvolvesItems(items, await currentInvolvesCatalog(), environment));
+      if (!rows.length) throw Error("Nenhuma última sugestão com dias disponíveis neste ambiente.");
       exporter.download(rows, test, "", environment);
       if (drawer.contains(form) && drawer.open) drawer.close();
       notice(test ? "Planilha de teste gerada com as colunas do Involves." : "Planilha gerada. No Involves, importe pela opção Relatórios.");
@@ -573,14 +570,8 @@ function showInvolvesExport(test = false) {
 }
 
 async function exportCsv() {
-  const all = [];
-  let before;
-  do {
-    const { submissions: page } = await request("admin_list", before ? { before } : {});
-    all.push(...page);
-    before = page.length === 50 ? page.at(-1).id : null;
-  } while (before);
-  if (!all.length) { notice("Ainda não há sugestões para exportar."); return; }
+  const all = (await latestSuggestions()).filter(canExportLatest);
+  if (!all.length) { notice("Ainda não há últimas sugestões com vínculo atual para exportar."); return; }
 
   const table = [["Envio","Data do envio (Brasília)","Promotor","Nome informado","Posição","Loja","Cidade","UF","Visitas por semana","Roteiro semana 1","Roteiro semana 2","Dias disponíveis"]];
   all.forEach((item) => item.stores.forEach((store) => {
@@ -593,7 +584,7 @@ async function exportCsv() {
   };
   const blob = new Blob(["\ufeff",table.map((row) => row.map(csvCell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
-  const link = Object.assign(document.createElement("a"), { href: url, download: "Sugestoes_de_Roteiro_Harald.csv" });
+  const link = Object.assign(document.createElement("a"), { href: url, download: "Ultimas_Sugestoes_de_Roteiro_Harald.csv" });
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
